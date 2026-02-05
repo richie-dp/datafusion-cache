@@ -35,7 +35,7 @@ use datafusion::{
 use datafusion_catalog::Session;
 use datafusion_common::{project_schema, stats::Precision};
 use datafusion_physical_expr::EquivalenceProperties;
-use datafusion_physical_plan::execution_plan::{Boundedness, EmissionType};
+use datafusion_physical_plan::execution_plan::{Boundedness, EmissionType, ExecuteCacheContext, ExecutionPlanClone};
 
 use async_trait::async_trait;
 
@@ -146,6 +146,16 @@ impl DisplayAs for StatisticsValidation {
                 write!(f, "")
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for StatisticsValidation {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            stats: self.stats.clone(),
+            schema: self.schema.clone(),
+            cache: self.cache.clone(),
+        })
     }
 }
 

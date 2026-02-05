@@ -49,6 +49,8 @@ use datafusion_physical_plan::filter_pushdown::{
 use datafusion_physical_plan::metrics::Count;
 use datafusion_physical_plan::metrics::ExecutionPlanMetricsSet;
 use datafusion_physical_plan::DisplayFormatType;
+use datafusion_datasource::file::FileSourceClone;
+use datafusion_physical_plan::execution_plan::ExecuteCacheContext;
 
 use datafusion_common::encryption::map_config_decryption_to_decryption;
 use itertools::Itertools;
@@ -455,6 +457,16 @@ pub(crate) fn parse_coerce_int96_string(
 impl From<ParquetSource> for Arc<dyn FileSource> {
     fn from(source: ParquetSource) -> Self {
         as_file_source(source)
+    }
+}
+
+
+impl FileSourceClone for ParquetSource {
+    fn clone_file_source(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn FileSource> {
+        Arc::new(Self {
+            metrics: ExecutionPlanMetricsSet::new(),
+            ..self.clone()
+        })
     }
 }
 

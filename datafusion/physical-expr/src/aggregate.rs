@@ -42,6 +42,7 @@ use crate::expressions::Column;
 
 use arrow::compute::SortOptions;
 use arrow::datatypes::{DataType, FieldRef, Schema, SchemaRef};
+use datafusion_common::cache::execute_cache_context::{ExecuteCacheContext, PhysicalExprsClone};
 use datafusion_common::{internal_err, not_impl_err, Result, ScalarValue};
 use datafusion_expr::{AggregateUDF, ReversedUDAF, SetMonotonicity};
 use datafusion_expr_common::accumulator::Accumulator;
@@ -660,6 +661,36 @@ impl AggregateFunctionExpr {
         let options =
             SortOptions::new(monotonicity == SetMonotonicity::Decreasing, false);
         Some(PhysicalSortExpr { expr, options })
+    }
+}
+
+impl PhysicalExprsClone<AggregateFunctionExpr> for AggregateFunctionExpr {
+    fn clone_physical_exprs(&self, context: &Arc<ExecuteCacheContext>) -> Self {
+        let mut args = Vec::with_capacity(self.args.len());
+        for arg in &self.args {
+            args.push(arg.clone_physical_expr(context));
+        }
+
+        let mut order_bys = Vec::with_capacity(self.order_bys.len());
+        for order_by in &self.order_bys {
+            order_bys.push(order_by.clone_physical_exprs(context));
+        }
+
+        Self {
+            fun: self.fun.clone(),
+            args,
+            return_field: self.return_field.clone(),
+            name: self.name.clone(),
+            human_display: self.human_display.clone(),
+            schema: self.schema.clone(),
+            ignore_nulls: self.ignore_nulls,
+            ordering_fields: self.ordering_fields.clone(),
+            is_distinct: self.is_distinct,
+            is_reversed: self.is_reversed,
+            input_fields: self.input_fields.clone(),
+            is_nullable: self.is_nullable,
+            order_bys,
+        }
     }
 }
 

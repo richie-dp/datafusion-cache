@@ -2413,7 +2413,7 @@ mod tests {
     use datafusion_functions_aggregate::expr_fn::sum;
     use datafusion_physical_expr::expressions::{BinaryExpr, IsNotNullExpr};
     use datafusion_physical_expr::EquivalenceProperties;
-    use datafusion_physical_plan::execution_plan::{Boundedness, EmissionType};
+    use datafusion_physical_plan::execution_plan::{Boundedness, EmissionType, ExecuteCacheContext, ExecutionPlanClone};
 
     fn make_session_state() -> SessionState {
         let runtime = Arc::new(RuntimeEnv::default());
@@ -3138,6 +3138,14 @@ mod tests {
         }
     }
 
+    impl ExecutionPlanClone for NoOpExecutionPlan {
+        fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+            Arc::new(Self {
+                cache: self.cache.clone()
+            })
+        }
+    }
+
     impl ExecutionPlan for NoOpExecutionPlan {
         fn name(&self) -> &'static str {
             "NoOpExecutionPlan"
@@ -3283,6 +3291,11 @@ digraph {
     /// Extension Node which passes invariant checks
     #[derive(Debug)]
     struct OkExtensionNode(Vec<Arc<dyn ExecutionPlan>>);
+    impl ExecutionPlanClone for OkExtensionNode {
+        fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+            Arc::new(Self (self.0.clone()))
+        }
+    }
     impl ExecutionPlan for OkExtensionNode {
         fn name(&self) -> &str {
             "always ok"
@@ -3322,6 +3335,11 @@ digraph {
     /// Extension Node which fails the [`OptimizationInvariantChecker`].
     #[derive(Debug)]
     struct InvariantFailsExtensionNode;
+    impl ExecutionPlanClone for InvariantFailsExtensionNode {
+        fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+            Arc::new(Self)
+        }
+    }
     impl ExecutionPlan for InvariantFailsExtensionNode {
         fn name(&self) -> &str {
             "InvariantFailsExtensionNode"
@@ -3437,6 +3455,11 @@ digraph {
     /// if, and only if, [`InvariantLevel::Executable`]
     #[derive(Debug)]
     struct ExecutableInvariantFails;
+    impl ExecutionPlanClone for ExecutableInvariantFails {
+        fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+            Arc::new(Self)
+        }
+    }
     impl ExecutionPlan for ExecutableInvariantFails {
         fn name(&self) -> &str {
             "ExecutableInvariantFails"

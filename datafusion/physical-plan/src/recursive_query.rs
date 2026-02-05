@@ -36,7 +36,8 @@ use datafusion_common::{not_impl_err, DataFusionError, Result};
 use datafusion_execution::memory_pool::{MemoryConsumer, MemoryReservation};
 use datafusion_execution::TaskContext;
 use datafusion_physical_expr::{EquivalenceProperties, Partitioning};
-
+use crate::execution_plan::ExecutionPlanClone;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 use futures::{ready, Stream, StreamExt};
 
 /// Recursive query execution plan.
@@ -126,6 +127,21 @@ impl RecursiveQueryExec {
             EmissionType::Incremental,
             Boundedness::Bounded,
         )
+    }
+}
+
+
+impl ExecutionPlanClone for RecursiveQueryExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            name: self.name.clone(),
+            work_table: self.work_table.clone(),// TODO check
+            static_term: self.static_term.clone_execution_plan(context),
+            recursive_term: self.recursive_term.clone_execution_plan(context),
+            is_distinct: self.is_distinct,
+            metrics: ExecutionPlanMetricsSet::new(),
+            cache: self.cache.clone(),
+        })
     }
 }
 

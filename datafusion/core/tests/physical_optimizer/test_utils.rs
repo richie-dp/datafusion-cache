@@ -50,6 +50,7 @@ use datafusion_physical_optimizer::PhysicalOptimizerRule;
 use datafusion_physical_plan::aggregates::{
     AggregateExec, AggregateMode, PhysicalGroupBy,
 };
+use datafusion_physical_plan::execution_plan::{ExecuteCacheContext, ExecutionPlanClone};
 use datafusion_physical_plan::coalesce_batches::CoalesceBatchesExec;
 use datafusion_physical_plan::coalesce_partitions::CoalescePartitionsExec;
 use datafusion_physical_plan::filter::FilterExec;
@@ -432,6 +433,16 @@ impl DisplayAs for RequirementsTestExec {
                 write!(f, "")
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for RequirementsTestExec {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            input: self.input.clone_execution_plan(_context),
+            required_input_ordering: self.required_input_ordering.clone_physical_exprs(_context),
+            maintains_input_order: self.maintains_input_order,
+        })
     }
 }
 

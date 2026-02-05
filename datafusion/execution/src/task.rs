@@ -19,10 +19,12 @@ use crate::{
     config::SessionConfig, memory_pool::MemoryPool, registry::FunctionRegistry,
     runtime_env::RuntimeEnv,
 };
+use arrow::array::RecordBatch;
 use datafusion_common::{plan_datafusion_err, DataFusionError, Result};
 use datafusion_expr::planner::ExprPlanner;
 use datafusion_expr::{AggregateUDF, ScalarUDF, WindowUDF};
 use std::collections::HashSet;
+use std::sync::RwLock;
 use std::{collections::HashMap, sync::Arc};
 
 /// Task Execution Context
@@ -48,6 +50,8 @@ pub struct TaskContext {
     window_functions: HashMap<String, Arc<WindowUDF>>,
     /// Runtime environment associated with this task context
     runtime: Arc<RuntimeEnv>,
+    /// 当前bin下生成的RecordBatch
+    record_batch: Arc<RwLock<Vec<RecordBatch>>>,
 }
 
 impl Default for TaskContext {
@@ -63,6 +67,7 @@ impl Default for TaskContext {
             aggregate_functions: HashMap::new(),
             window_functions: HashMap::new(),
             runtime,
+            record_batch: Arc::new(RwLock::new(Vec::with_capacity(1))),// 这里初始化的时候，就让他是1个,这个数组最大长度就是1
         }
     }
 }
@@ -90,6 +95,7 @@ impl TaskContext {
             aggregate_functions,
             window_functions,
             runtime,
+            record_batch: Arc::new(RwLock::new(Vec::with_capacity(1))),// 这里初始化的时候，就让他是1个,这个数组最大长度就是1
         }
     }
 
@@ -101,6 +107,10 @@ impl TaskContext {
     /// Return the `session_id` of this [TaskContext]
     pub fn session_id(&self) -> String {
         self.session_id.clone()
+    }
+
+    pub fn record_batch(&self) -> Arc<RwLock<Vec<RecordBatch>>> {
+        Arc::clone(&self.record_batch)
     }
 
     /// Return the `task_id` of this [TaskContext]
@@ -140,6 +150,11 @@ impl TaskContext {
     pub fn with_runtime(mut self, runtime: Arc<RuntimeEnv>) -> Self {
         self.runtime = runtime;
         self
+    }
+
+    /// 追加record_batch
+    pub fn append_record_batch(&self, record_batch: RecordBatch) {
+        self.record_batch.write().unwrap().push(record_batch)
     }
 }
 

@@ -18,13 +18,14 @@
 use crate::ScalarFunctionExpr;
 use arrow::array::{make_array, MutableArrayData, RecordBatch};
 use arrow::datatypes::{DataType, Field, FieldRef, Schema};
+use datafusion_common::cache::execute_cache_context::{ExecuteCacheContext, PhysicalExprsClone};
 use datafusion_common::config::ConfigOptions;
 use datafusion_common::Result;
 use datafusion_common::{internal_err, not_impl_err};
 use datafusion_expr::async_udf::AsyncScalarUDF;
 use datafusion_expr::ScalarFunctionArgs;
 use datafusion_expr_common::columnar_value::ColumnarValue;
-use datafusion_physical_expr_common::physical_expr::PhysicalExpr;
+use datafusion_physical_expr_common::physical_expr::{PhysicalExpr, PhysicalExprClone};
 use std::any::Any;
 use std::fmt::Display;
 use std::hash::{Hash, Hasher};
@@ -57,6 +58,16 @@ impl Hash for AsyncFuncExpr {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.name.hash(state);
         self.func.as_ref().hash(state);
+    }
+}
+
+impl PhysicalExprsClone<AsyncFuncExpr> for AsyncFuncExpr {
+    fn clone_physical_exprs(&self, context: &Arc<ExecuteCacheContext>) -> AsyncFuncExpr {
+        Self {
+            name: self.name.clone(),
+            func: self.func.clone_physical_expr(context),
+            return_field: self.return_field.clone(),
+        }
     }
 }
 
@@ -207,6 +218,17 @@ impl AsyncFuncExpr {
         });
         let array_ref = make_array(mutable.freeze());
         Ok(ColumnarValue::Array(array_ref))
+    }
+}
+
+
+impl PhysicalExprClone for AsyncFuncExpr {
+    fn clone_physical_expr(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn PhysicalExpr> {
+        Arc::new(Self {
+            name: self.name.clone(),
+            func: self.func.clone_physical_expr(context),
+            return_field: self.return_field.clone(),
+        })
     }
 }
 

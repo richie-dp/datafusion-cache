@@ -34,6 +34,8 @@ use datafusion_datasource::schema_adapter::SchemaAdapterFactory;
 use datafusion_datasource::{
     as_file_source, calculate_range, ListingTableUrl, PartitionedFile, RangeCalculation,
 };
+use datafusion_datasource::file::FileSourceClone;
+use datafusion_physical_plan::execution_plan::ExecuteCacheContext;
 use datafusion_physical_plan::{ExecutionPlan, ExecutionPlanProperties};
 
 use arrow::json::ReaderBuilder;
@@ -93,6 +95,15 @@ impl JsonSource {
 impl From<JsonSource> for Arc<dyn FileSource> {
     fn from(source: JsonSource) -> Self {
         as_file_source(source)
+    }
+}
+
+impl FileSourceClone for JsonSource {
+    fn clone_file_source(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn FileSource> {
+        Arc::new(Self {
+            metrics: ExecutionPlanMetricsSet::new(),
+            ..self.clone()
+        })
     }
 }
 

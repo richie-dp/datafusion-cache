@@ -39,7 +39,7 @@ use datafusion_common::{internal_err, not_impl_err};
 use datafusion_expr::expr::{BinaryExpr, Cast};
 use datafusion_functions_aggregate::expr_fn::count;
 use datafusion_physical_expr::EquivalenceProperties;
-use datafusion_physical_plan::execution_plan::{Boundedness, EmissionType};
+use datafusion_physical_plan::execution_plan::{Boundedness, EmissionType, ExecuteCacheContext, ExecutionPlanClone};
 
 use async_trait::async_trait;
 
@@ -97,6 +97,15 @@ impl DisplayAs for CustomPlan {
                 write!(f, "")
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for CustomPlan {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            batches: self.batches.clone(),
+            cache: self.cache.clone()
+        })
     }
 }
 

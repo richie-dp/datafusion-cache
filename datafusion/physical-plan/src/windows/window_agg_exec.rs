@@ -47,6 +47,9 @@ use datafusion_execution::TaskContext;
 use datafusion_physical_expr_common::sort_expr::{
     OrderingRequirements, PhysicalSortExpr,
 };
+use datafusion_physical_expr::window::clone_window_vec;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
+use crate::execution_plan::ExecutionPlanClone;
 
 use futures::{ready, Stream, StreamExt};
 
@@ -211,6 +214,20 @@ impl DisplayAs for WindowAggExec {
             }
         }
         Ok(())
+    }
+}
+
+impl ExecutionPlanClone for WindowAggExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            input: self.input.clone_execution_plan(context),
+            window_expr: clone_window_vec(&self.window_expr, context),
+            schema: self.schema.clone(),
+            metrics: ExecutionPlanMetricsSet::new(),
+            ordered_partition_by_indices: self.ordered_partition_by_indices.clone(),
+            cache: self.cache.clone(),
+            can_repartition: self.can_repartition,
+        })
     }
 }
 

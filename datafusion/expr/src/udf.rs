@@ -23,6 +23,7 @@ use crate::simplify::{ExprSimplifyResult, SimplifyInfo};
 use crate::sort_properties::{ExprProperties, SortProperties};
 use crate::{ColumnarValue, Documentation, Expr, Signature};
 use arrow::datatypes::{DataType, Field, FieldRef};
+use datafusion_common::cache::execute_cache_context::{ExecuteCacheContext, SimplifyCache};
 use datafusion_common::{not_impl_err, ExprSchema, Result, ScalarValue};
 use datafusion_expr_common::interval_arithmetic::Interval;
 use std::any::Any;
@@ -581,6 +582,14 @@ pub trait ScalarUDFImpl: Debug + Send + Sync {
         _info: &dyn SimplifyInfo,
     ) -> Result<ExprSimplifyResult> {
         Ok(ExprSimplifyResult::Original(args))
+    }
+
+    /// only current_date()、now()、 current_time()
+    fn clone_for_simplify(
+        &self,
+        _clone_context: &Arc<ExecuteCacheContext>
+    ) -> Result<SimplifyCache<Expr>> {
+        Ok(SimplifyCache::Original)
     }
 
     /// Returns true if some of this `exprs` subexpressions may not be evaluated

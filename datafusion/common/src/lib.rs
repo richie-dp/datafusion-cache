@@ -59,6 +59,7 @@ pub mod test_util;
 pub mod tree_node;
 pub mod types;
 pub mod utils;
+pub mod cache;
 
 /// Reexport arrow crate
 pub use arrow;

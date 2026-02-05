@@ -43,6 +43,7 @@ use datafusion::physical_plan::{DisplayAs, ExecutionPlan};
 use datafusion::prelude::SessionContext;
 use datafusion_proto::physical_plan::{AsExecutionPlan, PhysicalExtensionCodec};
 use datafusion_proto::protobuf;
+use datafusion::physical_plan::execution_plan::{ExecuteCacheContext, ExecutionPlanClone};
 
 #[tokio::main]
 async fn main() {
@@ -93,6 +94,14 @@ impl DisplayAs for ParentExec {
         f: &mut std::fmt::Formatter,
     ) -> std::fmt::Result {
         write!(f, "ParentExec")
+    }
+}
+
+impl ExecutionPlanClone for ParentExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            input: self.input.clone_execution_plan(context),
+        })
     }
 }
 
@@ -169,6 +178,14 @@ impl DisplayAs for ChildExec {
         f: &mut std::fmt::Formatter,
     ) -> std::fmt::Result {
         write!(f, "ChildExec")
+    }
+}
+
+impl ExecutionPlanClone for ChildExec {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self{
+
+        })
     }
 }
 

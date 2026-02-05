@@ -484,6 +484,12 @@ config_namespace! {
         /// written, it may be necessary to increase this size to avoid errors from
         /// the remote end point.
         pub objectstore_writer_buffer_size: usize, default = 10 * 1024 * 1024
+
+
+        /// datafusion enable cache
+        /// if false, the now()/current_date()/current_timestamp() will simply return the current time
+        /// if true, the now()/current_date()/current_timestamp() will not simply
+        pub enable_cache: bool, default = false
     }
 }
 

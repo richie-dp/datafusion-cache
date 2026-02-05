@@ -24,12 +24,13 @@ use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 use std::vec::IntoIter;
 
-use crate::physical_expr::{fmt_sql, PhysicalExpr};
+use crate::physical_expr::{PhysicalExpr, fmt_sql};
 
 use arrow::compute::kernels::sort::{SortColumn, SortOptions};
 use arrow::datatypes::Schema;
 use arrow::record_batch::RecordBatch;
 use datafusion_common::{HashSet, Result};
+use datafusion_common::cache::execute_cache_context::{ExecuteCacheContext, PhysicalExprsClone, clone_vec_physical_exprs};
 use datafusion_expr_common::columnar_value::ColumnarValue;
 
 /// Represents Sort operation for a column in a RecordBatch
@@ -251,6 +252,24 @@ pub struct PhysicalSortRequirement {
 impl PartialEq for PhysicalSortRequirement {
     fn eq(&self, other: &Self) -> bool {
         self.options == other.options && self.expr.eq(&other.expr)
+    }
+}
+
+impl PhysicalExprsClone<PhysicalSortRequirement> for PhysicalSortRequirement {
+    fn clone_physical_exprs(&self, context: &Arc<ExecuteCacheContext>) -> PhysicalSortRequirement {
+        Self{
+            expr: self.expr.clone_physical_expr(context),
+            options: self.options,
+        }
+    }
+}
+
+impl PhysicalExprsClone<PhysicalSortExpr> for PhysicalSortExpr {
+    fn clone_physical_exprs(&self, context: &Arc<ExecuteCacheContext>) -> PhysicalSortExpr {
+        Self {
+            expr: self.expr.clone_physical_expr(context),
+            options: self.options,
+        }
     }
 }
 
@@ -492,6 +511,21 @@ impl<'a> IntoIterator for &'a LexOrdering {
     }
 }
 
+impl PhysicalExprsClone<LexOrdering> for LexOrdering {
+    fn clone_physical_exprs(&self, context: &Arc<ExecuteCacheContext>) -> LexOrdering {
+        let mut inner = Vec::with_capacity(self.exprs.capacity());
+        for physical_sort_expr in &self.exprs {
+            inner.push(physical_sort_expr.clone_physical_exprs(context));
+        }
+
+        let mut set = HashSet::new();
+        for physical_sort_expr in &self.set {
+            set.insert(physical_sort_expr.clone_physical_expr(context));
+        }
+        Self { exprs: inner, set }
+    }
+}
+
 impl From<LexOrdering> for Vec<PhysicalSortExpr> {
     fn from(ordering: LexOrdering) -> Self {
         ordering.exprs
@@ -515,6 +549,14 @@ impl From<LexOrdering> for Vec<PhysicalSortExpr> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct LexRequirement {
     reqs: Vec<PhysicalSortRequirement>,
+}
+
+impl PhysicalExprsClone<LexRequirement> for LexRequirement {
+    fn clone_physical_exprs(&self, context: &Arc<ExecuteCacheContext>) -> LexRequirement {
+        Self{
+            reqs: clone_vec_physical_exprs(&self.reqs, context)
+        }
+    }
 }
 
 impl LexRequirement {

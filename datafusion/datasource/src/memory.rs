@@ -32,6 +32,7 @@ use datafusion_execution::TaskContext;
 use datafusion_physical_expr::equivalence::{
     OrderingEquivalenceClass, ProjectionMapping,
 };
+use datafusion_common::cache::execute_cache_context::clone_vec_physical_exprs;
 use datafusion_physical_expr::expressions::Column;
 use datafusion_physical_expr::utils::collect_columns;
 use datafusion_physical_expr::{EquivalenceProperties, LexOrdering};
@@ -50,6 +51,8 @@ use datafusion_physical_plan::execution_plan::SchedulingType;
 use futures::StreamExt;
 use itertools::Itertools;
 use tokio::sync::RwLock;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
+use crate::source::DataSourceClone;
 
 /// Data source configuration for reading in-memory batches of data
 #[derive(Clone, Debug)]
@@ -71,6 +74,20 @@ pub struct MemorySourceConfig {
     /// The maximum number of records to read from this plan. If `None`,
     /// all records after filtering are returned.
     fetch: Option<usize>,
+}
+
+impl DataSourceClone for MemorySourceConfig {
+    fn clone_data_source(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn DataSource> {
+        Arc::new(Self {
+            partitions: self.partitions.clone(),
+            schema: self.schema.clone(),
+            projected_schema: self.projected_schema.clone(),
+            projection: self.projection.clone(),
+            sort_information: clone_vec_physical_exprs(&self.sort_information, context),
+            show_sizes: self.show_sizes,
+            fetch: self.fetch,
+        })
+    }
 }
 
 impl DataSource for MemorySourceConfig {

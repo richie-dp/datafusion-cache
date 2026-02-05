@@ -39,6 +39,7 @@ use std::any::Any;
 use std::fmt::Debug;
 use std::sync::Arc;
 
+pub use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 use crate::coalesce_partitions::CoalescePartitionsExec;
 use crate::display::DisplayableExecutionPlan;
 use crate::metrics::MetricsSet;
@@ -75,7 +76,7 @@ use futures::stream::{StreamExt, TryStreamExt};
 /// [`execute`]: ExecutionPlan::execute
 /// [`required_input_distribution`]: ExecutionPlan::required_input_distribution
 /// [`required_input_ordering`]: ExecutionPlan::required_input_ordering
-pub trait ExecutionPlan: Debug + DisplayAs + Send + Sync {
+pub trait ExecutionPlan: Debug + DisplayAs + Send + Sync + ExecutionPlanClone {
     /// Short name for the ExecutionPlan, such as 'DataSourceExec'.
     ///
     /// Implementation note: this method can just proxy to
@@ -646,6 +647,18 @@ pub trait ExecutionPlan: Debug + DisplayAs + Send + Sync {
     ) -> Option<Arc<dyn ExecutionPlan>> {
         None
     }
+}
+
+
+pub trait ExecutionPlanClone {
+    ///Execute a clone of the cache execution plan to resolve placeholders
+    ///all physical plan should implement this trait
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan>;
+}
+
+#[inline]
+pub fn clone_execution_vec(vec: &Vec<Arc<dyn ExecutionPlan>>, context: &Arc<ExecuteCacheContext>) -> Vec<Arc<dyn ExecutionPlan>> {
+    vec.iter().map(|item| item.clone_execution_plan(context)).collect()
 }
 
 /// [`ExecutionPlan`] Invariant Level
@@ -1328,6 +1341,12 @@ mod tests {
         }
     }
 
+    impl ExecutionPlanClone for EmptyExec {
+        fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+            Arc::new(Self {})
+        }
+    }
+
     impl ExecutionPlan for EmptyExec {
         fn name(&self) -> &'static str {
             Self::static_name()
@@ -1385,6 +1404,13 @@ mod tests {
             _f: &mut std::fmt::Formatter,
         ) -> std::fmt::Result {
             unimplemented!()
+        }
+    }
+
+
+    impl ExecutionPlanClone for RenamedEmptyExec {
+        fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+            Arc::new(Self {})
         }
     }
 

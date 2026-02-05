@@ -36,6 +36,8 @@ use crate::projection::{
     make_with_child, try_embed_projection, update_expr, EmbeddedProjection,
     ProjectionExec,
 };
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
+use crate::execution_plan::ExecutionPlanClone;
 use crate::{
     metrics::{BaselineMetrics, ExecutionPlanMetricsSet, MetricsSet},
     DisplayFormatType, ExecutionPlan,
@@ -339,6 +341,19 @@ impl DisplayAs for FilterExec {
                 write!(f, "predicate={}", fmt_sql(self.predicate.as_ref()))
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for FilterExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            predicate: self.predicate.clone_physical_expr(context),
+            input: self.input.clone_execution_plan(context),
+            metrics: ExecutionPlanMetricsSet::new(),
+            default_selectivity: self.default_selectivity,
+            cache: self.cache.clone(),
+            projection: self.projection.clone(),
+        })
     }
 }
 

@@ -39,7 +39,8 @@ use arrow::record_batch::RecordBatch;
 use datafusion_common::{internal_err, DataFusionError, Result};
 use datafusion_execution::TaskContext;
 use datafusion_physical_expr::EquivalenceProperties;
-
+use crate::execution_plan::ExecutionPlanClone;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 use futures::Stream;
 use tokio::sync::Barrier;
 
@@ -180,6 +181,23 @@ impl DisplayAs for MockExec {
                 write!(f, "")
             }
         }
+    }
+}
+
+
+impl ExecutionPlanClone for MockExec {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        let clone_data = self.data.iter().map(|r| match r {
+            Ok(batch) => Ok(batch.clone()),
+            Err(e) => Err(clone_error(e)),
+        }).collect();
+
+        Arc::new(Self {
+            data: clone_data,
+            schema: self.schema.clone(),
+            use_task: self.use_task,
+            cache: self.cache.clone(),
+        })
     }
 }
 
@@ -338,6 +356,17 @@ impl BarrierExec {
     }
 }
 
+impl ExecutionPlanClone for BarrierExec {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            data: self.data.clone(),
+            schema: self.schema.clone(),
+            barrier: self.barrier.clone(),
+            cache: self.cache.clone(),
+        })
+    }
+}
+
 impl DisplayAs for BarrierExec {
     fn fmt_as(
         &self,
@@ -461,6 +490,14 @@ impl ErrorExec {
     }
 }
 
+impl ExecutionPlanClone for ErrorExec {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            cache: self.cache.clone(),
+        })
+    }
+}
+
 impl DisplayAs for ErrorExec {
     fn fmt_as(
         &self,
@@ -569,6 +606,17 @@ impl DisplayAs for StatisticsExec {
     }
 }
 
+
+impl ExecutionPlanClone for StatisticsExec {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            stats: self.stats.clone(),
+            schema: self.schema.clone(),
+            cache: self.cache.clone(),
+        })
+    }
+}
+
 impl ExecutionPlan for StatisticsExec {
     fn name(&self) -> &'static str {
         Self::static_name()
@@ -673,6 +721,16 @@ impl DisplayAs for BlockingExec {
                 write!(f, "")
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for BlockingExec {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            schema: self.schema.clone(),
+            refs: Default::default(),
+            cache: self.cache.clone(),
+        })
     }
 }
 
@@ -819,6 +877,16 @@ impl DisplayAs for PanicExec {
                 write!(f, "")
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for PanicExec {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            schema: self.schema.clone(),
+            batches_until_panics: self.batches_until_panics.clone(),
+            cache: self.cache.clone(),
+        })
     }
 }
 

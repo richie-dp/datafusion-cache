@@ -34,7 +34,8 @@ use datafusion_common::{internal_err, Result};
 use datafusion_execution::memory_pool::MemoryConsumer;
 use datafusion_execution::TaskContext;
 use datafusion_physical_expr_common::sort_expr::{LexOrdering, OrderingRequirements};
-
+use crate::execution_plan::ExecutionPlanClone;
+use datafusion_common::cache::execute_cache_context::{ExecuteCacheContext, PhysicalExprsClone};
 use crate::execution_plan::{EvaluationType, SchedulingType};
 use log::{debug, trace};
 
@@ -211,6 +212,19 @@ impl DisplayAs for SortPreservingMergeExec {
                 Ok(())
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for SortPreservingMergeExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            input: self.input.clone_execution_plan(context),
+            expr: self.expr.clone_physical_exprs(context),
+            metrics: ExecutionPlanMetricsSet::new(),
+            fetch: self.fetch.clone(),
+            cache: self.cache.clone(),
+            enable_round_robin_repartition: self.enable_round_robin_repartition,
+        })
     }
 }
 
@@ -1367,6 +1381,12 @@ mod tests {
                     requires_infinite_memory: false,
                 },
             )
+        }
+    }
+
+    impl ExecutionPlanClone for CongestedExec {
+        fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+            Arc::new(self.clone())
         }
     }
 

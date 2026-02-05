@@ -37,6 +37,8 @@ pub struct ExecutionProps {
     pub alias_generator: Arc<AliasGenerator>,
     /// Providers for scalar variables
     pub var_providers: Option<HashMap<VarType, Arc<dyn VarProvider + Send + Sync>>>,
+    /// datafusion enable cache
+    pub enable_cache: bool,
 }
 
 impl Default for ExecutionProps {
@@ -54,6 +56,7 @@ impl ExecutionProps {
             query_execution_start_time: Utc.timestamp_nanos(0),
             alias_generator: Arc::new(AliasGenerator::new()),
             var_providers: None,
+            enable_cache: false,
         }
     }
 

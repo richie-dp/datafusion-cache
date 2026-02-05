@@ -72,6 +72,10 @@ use hashbrown::hash_table::HashTable;
 use indexmap::IndexMap;
 use log::debug;
 
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
+use datafusion_physical_expr::window::clone_window_vec;
+use crate::execution_plan::ExecutionPlanClone;
+
 /// Window execution plan
 #[derive(Debug, Clone)]
 pub struct BoundedWindowAggExec {
@@ -289,6 +293,21 @@ impl DisplayAs for BoundedWindowAggExec {
             }
         }
         Ok(())
+    }
+}
+
+impl ExecutionPlanClone for BoundedWindowAggExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(BoundedWindowAggExec {
+            input: self.input.clone_execution_plan(context),
+            window_expr: clone_window_vec(&self.window_expr, context),
+            schema: self.schema.clone(),
+            metrics: ExecutionPlanMetricsSet::new(),
+            input_order_mode: self.input_order_mode.clone(),
+            ordered_partition_by_indices: self.ordered_partition_by_indices.clone(),
+            cache: self.cache.clone(),
+            can_repartition: self.can_repartition,
+        })
     }
 }
 

@@ -33,7 +33,8 @@ use arrow::datatypes::{DataType, Field, Fields, Schema, SchemaRef};
 use datafusion_common::{internal_err, Result};
 use datafusion_execution::TaskContext;
 use datafusion_physical_expr::EquivalenceProperties;
-
+use crate::execution_plan::ExecutionPlanClone;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 use log::trace;
 
 /// Execution plan for empty relation with produce_one_row=true
@@ -119,6 +120,16 @@ impl DisplayAs for PlaceholderRowExec {
 
             DisplayFormatType::TreeRender => Ok(()),
         }
+    }
+}
+
+impl ExecutionPlanClone for PlaceholderRowExec {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            schema:self.schema.clone(),
+            partitions: self.partitions,
+            cache: self.cache.clone(),
+        })
     }
 }
 

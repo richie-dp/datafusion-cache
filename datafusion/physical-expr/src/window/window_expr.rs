@@ -34,7 +34,7 @@ use datafusion_expr::window_state::{
 };
 use datafusion_expr::{Accumulator, PartitionEvaluator, WindowFrame, WindowFrameBound};
 use datafusion_physical_expr_common::sort_expr::PhysicalSortExpr;
-
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 use indexmap::IndexMap;
 
 /// Common trait for [window function] implementations
@@ -62,7 +62,7 @@ use indexmap::IndexMap;
 /// [window function]: https://en.wikipedia.org/wiki/Window_function_(SQL)
 /// [`PlainAggregateWindowExpr`]: crate::window::PlainAggregateWindowExpr
 /// [`SlidingAggregateWindowExpr`]: crate::window::SlidingAggregateWindowExpr
-pub trait WindowExpr: Send + Sync + Debug {
+pub trait WindowExpr: Send + Sync + Debug + WindowExprClone {
     /// Returns the window expression as [`Any`] so that it can be
     /// downcast to a specific implementation.
     fn as_any(&self) -> &dyn Any;
@@ -158,6 +158,19 @@ pub trait WindowExpr: Send + Sync + Debug {
     ) -> Option<Arc<dyn WindowExpr>> {
         None
     }
+}
+
+pub trait WindowExprClone {
+    /// 当我们缓存物理计划的时候,每次执行前都需要使用此函数clone一份需要被执行的物理计划,
+    /// 因为一部分物理计划在执行后，会发生变更、以及部分数据会产生缓存，每次执行前，
+    /// 都需要对这部分数据缓存一份
+    fn clone_window_expr(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn WindowExpr>;
+
+}
+
+#[inline]
+pub fn clone_window_vec(vec: &Vec<Arc<dyn WindowExpr>>, context: &Arc<ExecuteCacheContext>) -> Vec<Arc<dyn WindowExpr>> {
+    vec.iter().map(|item| item.as_ref().clone_window_expr(context)).collect()
 }
 
 /// Stores the physical expressions used inside the `WindowExpr`.

@@ -46,6 +46,8 @@ use crate::{
     ExecutionPlanProperties, Partitioning, PlanProperties, SendableRecordBatchStream,
     Statistics,
 };
+use crate::execution_plan::ExecutionPlanClone;
+use datafusion_common::cache::execute_cache_context::{ExecuteCacheContext, PhysicalExprsClone};
 
 use arrow::array::{Array, RecordBatch, RecordBatchOptions, StringViewArray};
 use arrow::compute::{concat_batches, lexsort_to_indices, take_arrays};
@@ -1072,6 +1074,34 @@ impl DisplayAs for SortExec {
     }
 }
 
+impl ExecutionPlanClone for SortExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+
+        let mut common_sort_prefix = Vec::with_capacity(self.common_sort_prefix.len());
+        for sort_expr in &self.common_sort_prefix {
+            common_sort_prefix.push(sort_expr.clone_physical_exprs(context));
+        }
+
+        let filter = if let Some(filter) = &self.filter {
+            let res = filter.as_ref().clone_physical_exprs(context);
+            Some(Arc::new(res))
+        } else {
+            None
+        };
+
+        Arc::new(Self {
+            input: self.input.clone_execution_plan(context),
+            expr: self.expr.clone_physical_exprs(context),
+            metrics_set: ExecutionPlanMetricsSet::new(),
+            preserve_partitioning: self.preserve_partitioning,
+            fetch: self.fetch,
+            common_sort_prefix: common_sort_prefix,
+            filter,
+            cache: self.cache.clone()
+        })
+    }
+}
+
 impl ExecutionPlan for SortExec {
     fn name(&self) -> &'static str {
         match self.fetch {
@@ -1350,6 +1380,12 @@ mod tests {
                     requires_infinite_memory: false,
                 },
             )
+        }
+    }
+
+    impl ExecutionPlanClone for SortedUnboundedExec {
+        fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+            Arc::new(self.clone())
         }
     }
 

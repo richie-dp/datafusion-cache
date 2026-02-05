@@ -34,7 +34,8 @@ use arrow::datatypes::SchemaRef;
 use arrow::record_batch::RecordBatch;
 use datafusion_common::{internal_err, Result};
 use datafusion_execution::TaskContext;
-
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
+use crate::execution_plan::ExecutionPlanClone;
 use futures::stream::{Stream, StreamExt};
 use log::trace;
 
@@ -115,6 +116,18 @@ impl DisplayAs for GlobalLimitExec {
                 write!(f, "skip={}", self.skip)
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for GlobalLimitExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            input: self.input.clone_execution_plan(context),
+            skip: self.skip,
+            fetch: self.fetch,
+            metrics: ExecutionPlanMetricsSet::new(),
+            cache: self.cache.clone(),
+        })
     }
 }
 
@@ -271,6 +284,17 @@ impl DisplayAs for LocalLimitExec {
                 write!(f, "limit={}", self.fetch)
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for LocalLimitExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            input: self.input.clone_execution_plan(context),
+            fetch: self.fetch,
+            metrics: ExecutionPlanMetricsSet::new(),
+            cache: self.cache.clone(),
+        })
     }
 }
 

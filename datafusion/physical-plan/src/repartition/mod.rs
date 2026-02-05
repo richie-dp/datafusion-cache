@@ -64,7 +64,8 @@ use log::trace;
 use parking_lot::Mutex;
 
 mod distributor_channels;
-
+use crate::execution_plan::ExecutionPlanClone;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 type MaybeBatch = Option<Result<RecordBatch>>;
 type InputPartitionsToCurrentPartitionSender = Vec<DistributionSender<MaybeBatch>>;
 type InputPartitionsToCurrentPartitionReceiver = Vec<DistributionReceiver<MaybeBatch>>;
@@ -595,6 +596,18 @@ impl DisplayAs for RepartitionExec {
                 Ok(())
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for RepartitionExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            input: self.input.clone_execution_plan(context),
+            state: Default::default(),// 这个需要是新的OnceCall
+            metrics: ExecutionPlanMetricsSet::new(),
+            preserve_order: self.preserve_order,
+            cache: self.cache.clone(),
+        })
     }
 }
 

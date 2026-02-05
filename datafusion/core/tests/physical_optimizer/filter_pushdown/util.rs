@@ -29,7 +29,10 @@ use datafusion_datasource::{
 use datafusion_physical_expr::conjunction;
 use datafusion_physical_expr_common::physical_expr::fmt_sql;
 use datafusion_physical_optimizer::PhysicalOptimizerRule;
+use datafusion_physical_plan::execution_plan::{ExecuteCacheContext, ExecutionPlanClone};
 use datafusion_physical_plan::filter_pushdown::{FilterPushdownPhase, PushedDown};
+use datafusion_datasource::file::FileSourceClone;
+use datafusion_physical_expr_common::physical_expr::clone_physical_option_expr;
 use datafusion_physical_plan::{
     displayable,
     filter::FilterExec,
@@ -125,6 +128,17 @@ impl TestSource {
             batches,
             ..Default::default()
         }
+    }
+}
+
+
+impl FileSourceClone for TestSource {
+    fn clone_file_source(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn FileSource> {
+        Arc::new(Self {
+            metrics: ExecutionPlanMetricsSet::new(),
+            predicate: clone_physical_option_expr(&self.predicate, context),
+            ..self.clone()
+        })
     }
 }
 
@@ -471,6 +485,16 @@ impl DisplayAs for TestNode {
             "TestInsertExec {{ inject_filter: {} }}",
             self.inject_filter
         )
+    }
+}
+
+impl ExecutionPlanClone for TestNode {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            inject_filter: self.inject_filter,
+            input: self.input.clone_execution_plan(context),
+            predicate: self.predicate.clone_physical_expr(context),
+        })
     }
 }
 

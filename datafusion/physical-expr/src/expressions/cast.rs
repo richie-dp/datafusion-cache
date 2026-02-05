@@ -30,6 +30,8 @@ use datafusion_common::{not_impl_err, Result};
 use datafusion_expr_common::columnar_value::ColumnarValue;
 use datafusion_expr_common::interval_arithmetic::Interval;
 use datafusion_expr_common::sort_properties::ExprProperties;
+use datafusion_physical_expr_common::physical_expr::PhysicalExprClone;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 
 const DEFAULT_CAST_OPTIONS: CastOptions<'static> = CastOptions {
     safe: false,
@@ -124,6 +126,16 @@ impl CastExpr {
 impl fmt::Display for CastExpr {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "CAST({} AS {:?})", self.expr, self.cast_type)
+    }
+}
+
+impl PhysicalExprClone for CastExpr {
+    fn clone_physical_expr(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn PhysicalExpr> {
+        Arc::new(Self {
+            expr: self.expr.clone_physical_expr(context),
+            cast_type: self.cast_type.clone(),
+            cast_options: self.cast_options.clone(),
+        })
     }
 }
 

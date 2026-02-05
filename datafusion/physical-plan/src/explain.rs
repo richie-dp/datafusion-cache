@@ -30,7 +30,8 @@ use datafusion_common::display::StringifiedPlan;
 use datafusion_common::{internal_err, Result};
 use datafusion_execution::TaskContext;
 use datafusion_physical_expr::EquivalenceProperties;
-
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
+use crate::execution_plan::ExecutionPlanClone;
 use log::trace;
 
 /// Explain execution plan operator. This operator contains the string
@@ -99,6 +100,17 @@ impl DisplayAs for ExplainExec {
                 write!(f, "")
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for ExplainExec {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            schema: self.schema.clone(),
+            stringified_plans: self.stringified_plans.clone(),
+            verbose: self.verbose,
+            cache: self.cache.clone(),
+        })
     }
 }
 

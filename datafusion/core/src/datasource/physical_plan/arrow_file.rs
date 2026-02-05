@@ -31,6 +31,8 @@ use datafusion_datasource::file::FileSource;
 use datafusion_datasource::file_scan_config::FileScanConfig;
 use datafusion_datasource::PartitionedFile;
 use datafusion_physical_plan::metrics::ExecutionPlanMetricsSet;
+use datafusion_datasource::file::FileSourceClone;
+use datafusion_physical_plan::execution_plan::ExecuteCacheContext;
 
 use futures::StreamExt;
 use itertools::Itertools;
@@ -48,6 +50,15 @@ pub struct ArrowSource {
 impl From<ArrowSource> for Arc<dyn FileSource> {
     fn from(source: ArrowSource) -> Self {
         as_file_source(source)
+    }
+}
+
+impl FileSourceClone for ArrowSource {
+    fn clone_file_source(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn FileSource> {
+        Arc::new(Self {
+            metrics: ExecutionPlanMetricsSet::new(),
+            ..self.clone()
+        })
     }
 }
 

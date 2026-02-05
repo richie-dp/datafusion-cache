@@ -33,6 +33,7 @@ use arrow::compute::{
 };
 use arrow::datatypes::*;
 use arrow::error::ArrowError;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 use datafusion_common::cast::as_boolean_array;
 use datafusion_common::{internal_err, not_impl_err, Result, ScalarValue};
 use datafusion_expr::binary::BinaryTypeCoercer;
@@ -46,6 +47,7 @@ use datafusion_expr::statistics::{
 use datafusion_expr::{ColumnarValue, Operator};
 use datafusion_physical_expr_common::datum::{apply, apply_cmp, apply_cmp_for_nested};
 
+use datafusion_physical_expr_common::physical_expr::PhysicalExprClone;
 use kernels::{
     bitwise_and_dyn, bitwise_and_dyn_scalar, bitwise_or_dyn, bitwise_or_dyn_scalar,
     bitwise_shift_left_dyn, bitwise_shift_left_dyn_scalar, bitwise_shift_right_dyn,
@@ -336,6 +338,18 @@ macro_rules! compute_utf8view_flag_op_scalar {
         Ok(Arc::new(array))
     }};
 }
+
+impl PhysicalExprClone for BinaryExpr {
+    fn clone_physical_expr(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn PhysicalExpr> {
+        Arc::new(Self {
+            left: self.left.clone_physical_expr(context),
+            op: self.op,
+            right: self.right.clone_physical_expr(context),
+            fail_on_overflow: self.fail_on_overflow,
+        })
+    }
+}
+
 
 impl PhysicalExpr for BinaryExpr {
     /// Return a reference to Any that can be used for downcasting

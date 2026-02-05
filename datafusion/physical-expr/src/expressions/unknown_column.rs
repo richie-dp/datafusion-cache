@@ -27,8 +27,10 @@ use arrow::{
     datatypes::{DataType, Schema},
     record_batch::RecordBatch,
 };
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 use datafusion_common::{internal_err, Result};
 use datafusion_expr::ColumnarValue;
+use datafusion_physical_expr_common::physical_expr::PhysicalExprClone;
 
 #[derive(Debug, Clone, Eq)]
 pub struct UnKnownColumn {
@@ -52,6 +54,14 @@ impl UnKnownColumn {
 impl std::fmt::Display for UnKnownColumn {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(f, "{}", self.name)
+    }
+}
+
+impl PhysicalExprClone for UnKnownColumn {
+    fn clone_physical_expr(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn PhysicalExpr> {
+        Arc::new(Self {
+            name: self.name.clone(),
+        })
     }
 }
 

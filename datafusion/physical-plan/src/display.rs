@@ -1060,7 +1060,8 @@ mod tests {
 
     use datafusion_common::{DataFusionError, Result, Statistics};
     use datafusion_execution::{SendableRecordBatchStream, TaskContext};
-
+    use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
+    use crate::execution_plan::ExecutionPlanClone;
     use crate::{DisplayAs, ExecutionPlan, PlanProperties};
 
     use super::DisplayableExecutionPlan;
@@ -1079,6 +1080,12 @@ mod tests {
             f: &mut std::fmt::Formatter,
         ) -> std::fmt::Result {
             write!(f, "TestStatsExecPlan")
+        }
+    }
+
+    impl ExecutionPlanClone for TestStatsExecPlan {
+        fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+            Arc::new(self.clone())
         }
     }
 

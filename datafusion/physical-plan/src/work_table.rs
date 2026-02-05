@@ -35,7 +35,8 @@ use datafusion_common::{internal_datafusion_err, internal_err, Result};
 use datafusion_execution::memory_pool::MemoryReservation;
 use datafusion_execution::TaskContext;
 use datafusion_physical_expr::{EquivalenceProperties, Partitioning};
-
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
+use crate::execution_plan::ExecutionPlanClone;
 /// A vector of record batches with a memory reservation.
 #[derive(Debug)]
 pub(super) struct ReservedBatches {
@@ -158,6 +159,18 @@ impl DisplayAs for WorkTableExec {
                 write!(f, "name={}", self.name)
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for WorkTableExec {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            name: self.name.clone(),
+            schema: self.schema.clone(),
+            work_table: self.work_table.clone(),
+            metrics: ExecutionPlanMetricsSet::new(),
+            cache: self.cache.clone(),
+        })
     }
 }
 

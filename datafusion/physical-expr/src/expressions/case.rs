@@ -34,10 +34,13 @@ use datafusion_expr::ColumnarValue;
 use super::{Column, Literal};
 use datafusion_physical_expr_common::datum::compare_with_eq;
 use itertools::Itertools;
+use datafusion_physical_expr_common::physical_expr::clone_physical_option_expr;
+use datafusion_physical_expr_common::physical_expr::PhysicalExprClone;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 
 type WhenThen = (Arc<dyn PhysicalExpr>, Arc<dyn PhysicalExpr>);
 
-#[derive(Debug, Hash, PartialEq, Eq)]
+#[derive(Debug, Hash, PartialEq, Eq, Clone)]
 enum EvalMethod {
     /// CASE WHEN condition THEN result
     ///      [WHEN ...]
@@ -445,6 +448,21 @@ impl CaseExpr {
             .into_array(batch.num_rows())?;
 
         Ok(ColumnarValue::Array(zip(&remainder, &else_, &then_value)?))
+    }
+}
+
+impl PhysicalExprClone for CaseExpr {
+    fn clone_physical_expr(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn PhysicalExpr> {
+        let mut when_then_expr = Vec::with_capacity(self.when_then_expr.len());
+        for (left,right) in &self.when_then_expr {
+            when_then_expr.push((left.clone_physical_expr(context),right.clone_physical_expr(context)));
+        }
+        Arc::new(Self {
+            expr: clone_physical_option_expr(&self.expr, context),
+            when_then_expr,
+            else_expr: clone_physical_option_expr(&self.else_expr, context),
+            eval_method: self.eval_method.clone(),
+        })
     }
 }
 

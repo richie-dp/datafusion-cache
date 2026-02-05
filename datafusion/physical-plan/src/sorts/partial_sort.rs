@@ -71,7 +71,8 @@ use datafusion_common::utils::evaluate_partition_ranges;
 use datafusion_common::Result;
 use datafusion_execution::{RecordBatchStream, TaskContext};
 use datafusion_physical_expr::LexOrdering;
-
+use crate::execution_plan::ExecutionPlanClone;
+use datafusion_common::cache::execute_cache_context::{ExecuteCacheContext, PhysicalExprsClone};
 use futures::{ready, Stream, StreamExt};
 use log::trace;
 
@@ -235,6 +236,20 @@ impl DisplayAs for PartialSortExec {
                 }
             },
         }
+    }
+}
+
+impl ExecutionPlanClone for PartialSortExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            input: self.input.clone_execution_plan(context),
+            expr: self.expr.clone_physical_exprs(context),
+            common_prefix_length: self.common_prefix_length,
+            metrics_set: ExecutionPlanMetricsSet::new(),
+            preserve_partitioning: self.preserve_partitioning,
+            fetch: self.fetch,
+            cache: self.cache.clone(),
+        })
     }
 }
 

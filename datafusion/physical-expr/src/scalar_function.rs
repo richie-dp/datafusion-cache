@@ -39,13 +39,15 @@ use crate::PhysicalExpr;
 
 use arrow::array::{Array, RecordBatch};
 use arrow::datatypes::{DataType, FieldRef, Schema};
+use datafusion_common::cache::execute_cache_context::{ExecuteCacheContext, SimplifyCache};
 use datafusion_common::{internal_err, Result, ScalarValue};
 use datafusion_expr::interval_arithmetic::Interval;
 use datafusion_expr::sort_properties::ExprProperties;
 use datafusion_expr::type_coercion::functions::data_types_with_scalar_udf;
 use datafusion_expr::{
-    expr_vec_fmt, ColumnarValue, ReturnFieldArgs, ScalarFunctionArgs, ScalarUDF,
+    ColumnarValue, Expr, ReturnFieldArgs, ScalarFunctionArgs, ScalarUDF, expr_vec_fmt
 };
+use datafusion_physical_expr_common::physical_expr::{PhysicalExprClone, clone_physical_vec_expr};
 
 /// Physical expression of a scalar function
 #[derive(Eq, PartialEq, Hash)]
@@ -161,6 +163,24 @@ impl ScalarFunctionExpr {
 impl fmt::Display for ScalarFunctionExpr {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         write!(f, "{}({})", self.name, expr_vec_fmt!(self.args))
+    }
+}
+
+impl PhysicalExprClone for ScalarFunctionExpr {
+    fn clone_physical_expr(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn PhysicalExpr> {
+        // TODO 看fun是什么东西，
+        if let Ok(SimplifyCache::Simplified(Expr::Literal(scalar_value, _))) = self.fun.inner().clone_for_simplify(context) {
+            // 这个常量是此刻计算出来的
+            Arc::new(Literal::new(scalar_value))
+        } else {
+            // 结果不是常量，clone原始信息
+            Arc::new(Self {
+                fun: self.fun.clone(),
+                name: self.name.clone(),
+                args: clone_physical_vec_expr(&self.args, context),
+                return_field: self.return_field.clone(),
+            })
+        }
     }
 }
 

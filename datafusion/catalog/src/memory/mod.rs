@@ -18,10 +18,12 @@
 pub(crate) mod catalog;
 pub(crate) mod schema;
 pub(crate) mod table;
+pub(crate) mod cache_table;
 
 pub use catalog::*;
 pub use schema::*;
 pub use table::*;
+pub use cache_table::*;
 
 // backward compatibility
 pub use datafusion_datasource::memory::MemorySourceConfig;

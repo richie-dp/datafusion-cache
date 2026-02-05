@@ -57,7 +57,7 @@ use datafusion_physical_plan::aggregates::{
 };
 use datafusion_physical_plan::coalesce_batches::CoalesceBatchesExec;
 use datafusion_physical_plan::coalesce_partitions::CoalescePartitionsExec;
-use datafusion_physical_plan::execution_plan::ExecutionPlan;
+use datafusion_physical_plan::execution_plan::{ExecuteCacheContext, ExecutionPlan, ExecutionPlanClone};
 use datafusion_physical_plan::expressions::col;
 use datafusion_physical_plan::filter::FilterExec;
 use datafusion_physical_plan::joins::utils::JoinOn;
@@ -118,6 +118,16 @@ impl DisplayAs for SortRequiredExec {
                 write!(f, "")
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for SortRequiredExec {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            input: self.input.clone(),
+            expr: self.expr.clone(),
+            cache: self.cache.clone()
+        })
     }
 }
 

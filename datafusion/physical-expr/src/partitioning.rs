@@ -21,6 +21,8 @@ use crate::{
     equivalence::ProjectionMapping, expressions::UnKnownColumn, physical_exprs_equal,
     EquivalenceProperties, PhysicalExpr,
 };
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
+use datafusion_common::cache::execute_cache_context::PhysicalExprsClone;
 use datafusion_physical_expr_common::physical_expr::format_physical_expr_list;
 use std::fmt;
 use std::fmt::Display;
@@ -260,6 +262,15 @@ impl Distribution {
             Distribution::HashPartitioned(expr) => {
                 Partitioning::Hash(expr, partition_count)
             }
+        }
+    }
+}
+
+impl PhysicalExprsClone<Distribution> for Distribution {
+    fn clone_physical_exprs(&self, context: &Arc<ExecuteCacheContext>) -> Distribution {
+        match self {
+            Distribution::HashPartitioned(physical_expr) => Distribution::HashPartitioned(datafusion_physical_expr_common::physical_expr::clone_physical_vec_expr(physical_expr, context)),
+            _ => self.clone()
         }
     }
 }

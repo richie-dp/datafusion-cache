@@ -47,6 +47,10 @@ use ahash::RandomState;
 use datafusion_common::HashMap;
 use hashbrown::hash_map::RawEntryMut;
 
+use datafusion_physical_expr_common::physical_expr::clone_physical_vec_expr;
+use datafusion_physical_expr_common::physical_expr::PhysicalExprClone;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
+
 /// InList
 pub struct InListExpr {
     expr: Arc<dyn PhysicalExpr>,
@@ -321,6 +325,18 @@ impl std::fmt::Display for InListExpr {
         }
     }
 }
+
+impl PhysicalExprClone for InListExpr {
+    fn clone_physical_expr(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn PhysicalExpr> {
+        Arc::new(Self {
+            expr: self.expr.clone_physical_expr(context),
+            list: clone_physical_vec_expr(&self.list, context),
+            negated: self.negated,
+            static_filter: self.static_filter.clone(),
+        })
+    }
+}
+
 
 impl PhysicalExpr for InListExpr {
     /// Return a reference to Any that can be used for downcasting

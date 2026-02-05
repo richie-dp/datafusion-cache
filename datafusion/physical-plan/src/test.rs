@@ -46,7 +46,8 @@ use datafusion_physical_expr::equivalence::{
 use datafusion_physical_expr::expressions::Column;
 use datafusion_physical_expr::utils::collect_columns;
 use datafusion_physical_expr::{EquivalenceProperties, LexOrdering, Partitioning};
-
+use datafusion_common::cache::execute_cache_context::{ExecuteCacheContext, clone_vec_physical_exprs};
+use crate::execution_plan::ExecutionPlanClone;
 use futures::{Future, FutureExt};
 
 pub mod exec;
@@ -122,6 +123,21 @@ impl DisplayAs for TestMemoryExec {
                 write!(f, "")
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for TestMemoryExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            partitions: self.partitions.clone(),
+            schema: self.schema.clone(),
+            projected_schema: self.projected_schema.clone(),
+            projection: self.projection.clone(),
+            sort_information: clone_vec_physical_exprs(&self.sort_information, context),
+            show_sizes: self.show_sizes,
+            fetch: self.fetch,
+            cache: self.cache.clone(),
+        })
     }
 }
 

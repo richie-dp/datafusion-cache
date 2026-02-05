@@ -26,8 +26,9 @@ use arrow::{
     datatypes::{DataType, Schema},
     record_batch::RecordBatch,
 };
-use datafusion_common::{internal_err, Result};
+use datafusion_common::{Result, cache::execute_cache_context::ExecuteCacheContext, internal_err};
 use datafusion_expr::ColumnarValue;
+use datafusion_physical_expr_common::physical_expr::PhysicalExprClone;
 
 /// A place holder expression, can not be evaluated.
 ///
@@ -45,6 +46,12 @@ impl NoOp {
 impl std::fmt::Display for NoOp {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(f, "NoOp")
+    }
+}
+
+impl PhysicalExprClone for NoOp {
+    fn clone_physical_expr(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn PhysicalExpr> {
+        Arc::new(Self {})
     }
 }
 

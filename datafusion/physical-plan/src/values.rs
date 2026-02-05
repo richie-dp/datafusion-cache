@@ -32,6 +32,8 @@ use datafusion_common::{internal_err, plan_err, Result, ScalarValue};
 use datafusion_execution::TaskContext;
 use datafusion_physical_expr::EquivalenceProperties;
 
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
+use crate::execution_plan::ExecutionPlanClone;
 /// Execution plan for values list based relation (produces constant rows)
 #[deprecated(
     since = "45.0.0",
@@ -167,6 +169,18 @@ impl DisplayAs for ValuesExec {
                 write!(f, "")
             }
         }
+    }
+}
+
+
+#[allow(deprecated)]
+impl ExecutionPlanClone for ValuesExec {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            schema: self.schema.clone(),
+            data: self.data.clone(), // 这里的data是固定的值，是insert into values() 中的数据，或者是 select 1 As xx 这种数据，所以可以直接clone
+            cache: self.cache.clone(),
+        })
     }
 }
 

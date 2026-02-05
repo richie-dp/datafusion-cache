@@ -24,6 +24,7 @@ use std::sync::Arc;
 
 use arrow::array::{ArrayRef, RecordBatch, UInt64Array};
 use arrow::datatypes::{DataType, Field, Schema, SchemaRef};
+use datafusion_common::cache::execute_cache_context::clone_option_physical_exprs;
 use datafusion_common::{internal_err, Result};
 use datafusion_execution::TaskContext;
 use datafusion_physical_expr::{Distribution, EquivalenceProperties};
@@ -34,7 +35,7 @@ use datafusion_physical_plan::{
     execute_input_stream, DisplayAs, DisplayFormatType, ExecutionPlan,
     ExecutionPlanProperties, Partitioning, PlanProperties, SendableRecordBatchStream,
 };
-
+use datafusion_physical_plan::execution_plan::{ExecuteCacheContext, ExecutionPlanClone};
 use async_trait::async_trait;
 use datafusion_physical_plan::execution_plan::{EvaluationType, SchedulingType};
 use futures::StreamExt;
@@ -156,6 +157,18 @@ impl DisplayAs for DataSinkExec {
             }
             DisplayFormatType::TreeRender => self.sink().fmt_as(t, f),
         }
+    }
+}
+
+impl ExecutionPlanClone for DataSinkExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            input: self.input.clone_execution_plan(context),
+            sink: self.sink.clone(),
+            count_schema: self.count_schema.clone(),
+            sort_order: clone_option_physical_exprs(&self.sort_order, context),
+            cache: self.cache.clone(),
+        })
     }
 }
 

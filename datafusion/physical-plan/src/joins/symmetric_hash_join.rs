@@ -47,6 +47,8 @@ use crate::joins::utils::{
     BatchTransformer, ColumnIndex, JoinFilter, JoinHashMapType, JoinOn, JoinOnRef,
     NoopBatchTransformer, StatefulStreamResult,
 };
+use datafusion_common::cache::execute_cache_context::{ExecuteCacheContext, clone_option_physical_exprs};
+use crate::execution_plan::ExecutionPlanClone;
 use crate::projection::{
     join_allows_pushdown, join_table_borders, new_join_children,
     physical_to_column_exprs, update_join_filter, update_join_on, ProjectionExec,
@@ -398,6 +400,31 @@ impl DisplayAs for SymmetricHashJoinExec {
                 writeln!(f, "on={on}")
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for SymmetricHashJoinExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        let mut on = Vec::with_capacity(self.on.len());
+        for (left,right) in &self.on {
+            on.push((left.clone_physical_expr(context),right.clone_physical_expr(context)));
+        }
+
+        Arc::new(Self {
+            left: self.left.clone_execution_plan(context),
+            right: self.right.clone_execution_plan(context),
+            on,
+            filter: clone_option_physical_exprs(&self.filter, context),
+            join_type: self.join_type,
+            random_state: self.random_state.clone(),
+            metrics: ExecutionPlanMetricsSet::new(),
+            column_indices: self.column_indices.clone(),
+            left_sort_exprs: clone_option_physical_exprs(&self.left_sort_exprs, context),
+            right_sort_exprs: clone_option_physical_exprs(&self.right_sort_exprs, context),
+            mode: self.mode,
+            cache: self.cache.clone(),
+            null_equality: self.null_equality.clone(),
+        })
     }
 }
 

@@ -39,6 +39,8 @@ use arrow::record_batch::RecordBatch;
 use arrow_schema::FieldRef;
 use datafusion_common::stats::Precision;
 use datafusion_common::{internal_err, not_impl_err, Constraint, Constraints, Result};
+use datafusion_common::cache::execute_cache_context::{ExecuteCacheContext, PhysicalExprsClone, clone_vec_arc_physical_exprs};
+use crate::execution_plan::ExecutionPlanClone;
 use datafusion_execution::TaskContext;
 use datafusion_expr::{Accumulator, Aggregate};
 use datafusion_physical_expr::aggregate::AggregateFunctionExpr;
@@ -47,7 +49,7 @@ use datafusion_physical_expr::expressions::Column;
 use datafusion_physical_expr::{
     physical_exprs_contains, ConstExpr, EquivalenceProperties,
 };
-use datafusion_physical_expr_common::physical_expr::{fmt_sql, PhysicalExpr};
+use datafusion_physical_expr_common::physical_expr::{fmt_sql, PhysicalExpr, clone_physical_vec_option_expr};
 use datafusion_physical_expr_common::sort_expr::{
     LexOrdering, LexRequirement, OrderingRequirements, PhysicalSortRequirement,
 };
@@ -336,6 +338,28 @@ impl PhysicalGroupBy {
             expr,
             null_expr: vec![],
             groups: vec![vec![false; num_exprs]],
+        }
+    }
+}
+
+impl PhysicalExprsClone<PhysicalGroupBy> for PhysicalGroupBy {
+    fn clone_physical_exprs(&self, context: &Arc<ExecuteCacheContext>) -> Self {
+        let mut expr = Vec::with_capacity(self.expr.len());
+
+        for (physical_expr, string) in &self.expr {
+            expr.push((physical_expr.clone_physical_expr(context), string.clone()));
+        }
+
+        let mut null_expr = Vec::with_capacity(self.null_expr.len());
+
+        for (physical_expr, string) in &self.null_expr {
+            null_expr.push((physical_expr.clone_physical_expr(context), string.clone()));
+        }
+
+        Self {
+            expr,
+            null_expr,
+            groups: self.groups.clone(),
         }
     }
 }
@@ -923,6 +947,48 @@ impl DisplayAs for AggregateExec {
             }
         }
         Ok(())
+    }
+}
+
+impl ExecutionPlanClone for AggregateExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        let required_input_ordering = if let Some(ordering) = &self.required_input_ordering {
+            let res = match ordering {
+                OrderingRequirements::Hard(requirements) => {
+                    let mut res = Vec::with_capacity(requirements.len());
+                    for requirement in requirements {
+                        res.push(requirement.clone_physical_exprs(context));
+                    }
+                    OrderingRequirements::Hard(res)
+                }
+                OrderingRequirements::Soft(requirements) => {
+                    let mut res = Vec::with_capacity(requirements.len());
+                    for requirement in requirements {
+                        res.push(requirement.clone_physical_exprs(context));
+                    }
+                    OrderingRequirements::Soft(res)
+                }
+            };
+            Some(res)
+        } else {
+            None
+        };
+
+        let aggregate_exec = Self {
+            mode: self.mode,
+            group_by: self.group_by.clone_physical_exprs(context),// 需要深克隆
+            aggr_expr: clone_vec_arc_physical_exprs(&self.aggr_expr, context),// 需要深克隆
+            filter_expr: clone_physical_vec_option_expr(&self.filter_expr, context),// 需要深克隆
+            limit: self.limit,
+            input: self.input.clone_execution_plan(context),// 需要深克隆
+            schema: Arc::clone(&self.schema),
+            input_schema: Arc::clone(&self.input_schema),
+            metrics: ExecutionPlanMetricsSet::new(),
+            required_input_ordering,// 需要深克隆
+            input_order_mode: self.input_order_mode.clone(),
+            cache: self.cache.clone(),
+        };
+        Arc::new(aggregate_exec)
     }
 }
 
@@ -1894,6 +1960,15 @@ mod tests {
                     write!(f, "")
                 }
             }
+        }
+    }
+
+    impl ExecutionPlanClone for TestYieldingExec {
+        fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+            Arc::new(Self {
+                yield_first: self.yield_first,
+                cache: self.cache.clone(),
+            })
         }
     }
 

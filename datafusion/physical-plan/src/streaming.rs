@@ -30,6 +30,8 @@ use crate::metrics::{BaselineMetrics, ExecutionPlanMetricsSet, MetricsSet};
 use crate::projection::{
     all_alias_free_columns, new_projections_for_columns, update_ordering, ProjectionExec,
 };
+use crate::execution_plan::ExecutionPlanClone;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 use crate::stream::RecordBatchStreamAdapter;
 use crate::{ExecutionPlan, Partitioning, SendableRecordBatchStream};
 
@@ -223,6 +225,13 @@ impl DisplayAs for StreamingTableExec {
                 Ok(())
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for StreamingTableExec {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        // 流表的执行计划他确实不能缓存
+        unimplemented!("streaming table can't be cached")
     }
 }
 

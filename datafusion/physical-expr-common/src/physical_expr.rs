@@ -30,6 +30,7 @@ use arrow::record_batch::RecordBatch;
 use datafusion_common::tree_node::{
     Transformed, TransformedResult, TreeNode, TreeNodeRecursion,
 };
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 use datafusion_common::{internal_err, not_impl_err, Result, ScalarValue};
 use datafusion_expr_common::columnar_value::ColumnarValue;
 use datafusion_expr_common::interval_arithmetic::Interval;
@@ -68,7 +69,7 @@ pub type PhysicalExprRef = Arc<dyn PhysicalExpr>;
 /// [`Expr`]: https://docs.rs/datafusion/latest/datafusion/logical_expr/enum.Expr.html
 /// [`create_physical_expr`]: https://docs.rs/datafusion/latest/datafusion/physical_expr/fn.create_physical_expr.html
 /// [`Column`]: https://docs.rs/datafusion/latest/datafusion/physical_expr/expressions/struct.Column.html
-pub trait PhysicalExpr: Send + Sync + Display + Debug + DynEq + DynHash {
+pub trait PhysicalExpr: Send + Sync + Display + Debug + DynEq + DynHash + PhysicalExprClone {
     /// Returns the physical expression as [`Any`] so that it can be
     /// downcast to a specific implementation.
     fn as_any(&self) -> &dyn Any;
@@ -365,6 +366,39 @@ pub trait PhysicalExpr: Send + Sync + Display + Debug + DynEq + DynHash {
         // static expressions will always return 0.
         0
     }
+}
+
+pub trait PhysicalExprClone {
+    /// 当我们缓存物理计划的时候,每次执行前都需要使用此函数clone一份需要被执行的物理计划,
+    /// 因为一部分物理计划在执行后，会发生变更、以及部分数据会产生缓存，每次执行前，
+    /// 都需要对这部分数据缓存一份
+    fn clone_physical_expr(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn PhysicalExpr>;
+}
+
+#[inline]
+pub fn clone_physical_option_expr(option: &Option<Arc<dyn PhysicalExpr>>, context: &Arc<ExecuteCacheContext>) -> Option<Arc<dyn PhysicalExpr>> {
+    option.as_ref().map(|item| item.as_ref().clone_physical_expr(context))
+}
+
+
+#[inline]
+pub fn clone_physical_option_vec_expr(option: &Option<Vec<Arc<dyn PhysicalExpr>>>, context: &Arc<ExecuteCacheContext>) -> Option<Vec<Arc<dyn PhysicalExpr>>> {
+    option.as_ref().map(|item| item.iter().map(|item| item.as_ref().clone_physical_expr(context)).collect())
+}
+
+
+#[inline]
+pub fn clone_physical_vec_expr(vec: &Vec<Arc<dyn PhysicalExpr>>, context: &Arc<ExecuteCacheContext>) -> Vec<Arc<dyn PhysicalExpr>> {
+    vec.iter().map(|item| item.as_ref().clone_physical_expr(context)).collect()
+}
+
+#[inline]
+pub fn clone_physical_vec_option_expr(vec: &Vec<Option<Arc<dyn PhysicalExpr>>>, context: &Arc<ExecuteCacheContext>) -> Vec<Option<Arc<dyn PhysicalExpr>>> {
+    vec.iter()
+        .map(|item| {
+            clone_physical_option_expr(item, context)
+        })
+        .collect()
 }
 
 /// [`PhysicalExpr`] can't be constrained by [`Eq`] directly because it must remain object

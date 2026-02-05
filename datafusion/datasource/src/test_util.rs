@@ -16,7 +16,7 @@
 // under the License.
 
 use crate::{
-    file::FileSource, file_scan_config::FileScanConfig, file_stream::FileOpener,
+    file::{FileSource, FileSourceClone}, file_scan_config::FileScanConfig, file_stream::FileOpener,
     schema_adapter::SchemaAdapterFactory,
 };
 
@@ -25,7 +25,7 @@ use std::sync::Arc;
 use arrow::datatypes::{Schema, SchemaRef};
 use datafusion_common::{Result, Statistics};
 use datafusion_physical_expr::{expressions::Column, PhysicalExpr};
-use datafusion_physical_plan::metrics::ExecutionPlanMetricsSet;
+use datafusion_physical_plan::{execution_plan::ExecuteCacheContext, metrics::ExecutionPlanMetricsSet};
 use object_store::ObjectStore;
 
 /// Minimal [`crate::file::FileSource`] implementation for use in tests.
@@ -34,6 +34,15 @@ pub(crate) struct MockSource {
     metrics: ExecutionPlanMetricsSet,
     projected_statistics: Option<Statistics>,
     schema_adapter_factory: Option<Arc<dyn SchemaAdapterFactory>>,
+}
+
+impl FileSourceClone for MockSource {
+    fn clone_file_source(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn FileSource> {
+        Arc::new(Self {
+            metrics: ExecutionPlanMetricsSet::new(),
+            ..self.clone()
+        })
+    }
 }
 
 impl FileSource for MockSource {

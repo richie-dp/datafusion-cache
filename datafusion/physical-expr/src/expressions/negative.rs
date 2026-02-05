@@ -29,6 +29,7 @@ use arrow::{
     datatypes::{DataType, Schema},
     record_batch::RecordBatch,
 };
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 use datafusion_common::{internal_err, plan_err, Result};
 use datafusion_expr::interval_arithmetic::Interval;
 use datafusion_expr::sort_properties::ExprProperties;
@@ -39,6 +40,7 @@ use datafusion_expr::{
     type_coercion::{is_interval, is_null, is_signed_numeric, is_timestamp},
     ColumnarValue,
 };
+use datafusion_physical_expr_common::physical_expr::PhysicalExprClone;
 
 /// Negative expression
 #[derive(Debug, Eq)]
@@ -75,6 +77,14 @@ impl NegativeExpr {
 impl std::fmt::Display for NegativeExpr {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(f, "(- {})", self.arg)
+    }
+}
+
+impl PhysicalExprClone for NegativeExpr {
+    fn clone_physical_expr(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn PhysicalExpr> {
+        Arc::new(Self {
+            arg: self.arg.clone_physical_expr(context),
+        })
     }
 }
 

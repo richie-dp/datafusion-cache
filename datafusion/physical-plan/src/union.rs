@@ -51,6 +51,9 @@ use itertools::Itertools;
 use log::{debug, trace, warn};
 use tokio::macros::support::thread_rng_n;
 
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
+use crate::execution_plan::{ExecutionPlanClone, clone_execution_vec};
+
 /// `UnionExec`: `UNION ALL` execution plan.
 ///
 /// `UnionExec` combines multiple inputs with the same schema by
@@ -159,6 +162,16 @@ impl DisplayAs for UnionExec {
             }
             DisplayFormatType::TreeRender => Ok(()),
         }
+    }
+}
+
+impl ExecutionPlanClone for UnionExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            inputs: clone_execution_vec(&self.inputs, context),
+            metrics: ExecutionPlanMetricsSet::new(),
+            cache: self.cache.clone(),
+        })
     }
 }
 
@@ -410,6 +423,16 @@ impl DisplayAs for InterleaveExec {
             }
             DisplayFormatType::TreeRender => Ok(()),
         }
+    }
+}
+
+impl ExecutionPlanClone for InterleaveExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            inputs: clone_execution_vec(&self.inputs, context),
+            metrics: ExecutionPlanMetricsSet::new(),
+            cache: self.cache.clone(),
+        })
     }
 }
 

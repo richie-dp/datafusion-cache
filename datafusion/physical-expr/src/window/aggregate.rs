@@ -36,6 +36,9 @@ use arrow::record_batch::RecordBatch;
 use datafusion_common::{DataFusionError, Result, ScalarValue};
 use datafusion_expr::{Accumulator, WindowFrame, WindowFrameBound, WindowFrameUnits};
 use datafusion_physical_expr_common::sort_expr::PhysicalSortExpr;
+use crate::window::window_expr::WindowExprClone;
+use datafusion_common::cache::execute_cache_context::{ExecuteCacheContext, PhysicalExprsClone};
+use datafusion_physical_expr_common::physical_expr::clone_physical_vec_expr;
 
 /// A window expr that takes the form of an aggregate function.
 ///
@@ -113,6 +116,24 @@ impl PlainAggregateWindowExpr {
 
         is_constant_bound(&window_frame.start_bound)
             && is_constant_bound(&window_frame.end_bound)
+    }
+}
+
+impl WindowExprClone for PlainAggregateWindowExpr {
+    fn clone_window_expr(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn WindowExpr> {
+
+        let mut order_bys = Vec::with_capacity(self.order_by.len());
+        for order_by in &self.order_by {
+            order_bys.push(order_by.clone_physical_exprs(context));
+        }
+
+        Arc::new(Self{
+            aggregate: Arc::new(self.aggregate.as_ref().clone_physical_exprs(context)),
+            partition_by: clone_physical_vec_expr(&self.partition_by, context),
+            order_by: order_bys,
+            window_frame: self.window_frame.clone(),
+            is_constant_in_partition: self.is_constant_in_partition,
+        })
     }
 }
 

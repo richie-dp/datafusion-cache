@@ -31,6 +31,8 @@ use crate::{DisplayFormatType, ExecutionPlan, Partitioning};
 use arrow::{array::StringBuilder, datatypes::SchemaRef, record_batch::RecordBatch};
 use datafusion_common::instant::Instant;
 use datafusion_common::{internal_err, DataFusionError, Result};
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
+use crate::execution_plan::ExecutionPlanClone;
 use datafusion_execution::TaskContext;
 use datafusion_physical_expr::EquivalenceProperties;
 
@@ -115,6 +117,19 @@ impl DisplayAs for AnalyzeExec {
         }
     }
 }
+
+impl ExecutionPlanClone for AnalyzeExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self{
+            verbose: self.verbose,
+            show_statistics: self.show_statistics,
+            input: self.input.clone_execution_plan(context),
+            schema: self.schema.clone(),
+            cache: self.cache.clone()
+        })
+    }
+}
+
 
 impl ExecutionPlan for AnalyzeExec {
     fn name(&self) -> &'static str {

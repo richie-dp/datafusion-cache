@@ -48,7 +48,8 @@ use datafusion_physical_expr::equivalence::ProjectionMapping;
 use datafusion_physical_expr::utils::collect_columns;
 use datafusion_physical_expr_common::physical_expr::{fmt_sql, PhysicalExprRef};
 use datafusion_physical_expr_common::sort_expr::{LexOrdering, LexRequirement};
-
+use crate::execution_plan::ExecutionPlanClone;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 use futures::stream::{Stream, StreamExt};
 use log::trace;
 
@@ -178,6 +179,22 @@ impl DisplayAs for ProjectionExec {
                 Ok(())
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for ProjectionExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        let mut expr = Vec::with_capacity(self.expr.len());
+        for (physical, string) in &self.expr {
+            expr.push((physical.clone_physical_expr(context), string.clone()));
+        }
+        Arc::new(Self {
+            expr,
+            schema: self.schema.clone(),
+            input: self.input.clone_execution_plan(context),
+            metrics: ExecutionPlanMetricsSet::new(),
+            cache: self.cache.clone(),
+        })
     }
 }
 

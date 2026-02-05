@@ -16,11 +16,13 @@
 // under the License.
 
 use std::any::Any;
+use std::sync::Arc;
 
 use arrow::datatypes::DataType;
 use arrow::datatypes::DataType::Date32;
 use chrono::{Datelike, NaiveDate};
 
+use datafusion_common::cache::execute_cache_context::{ExecuteCacheContext, SimplifyCache};
 use datafusion_common::{internal_err, Result, ScalarValue};
 use datafusion_expr::simplify::{ExprSimplifyResult, SimplifyInfo};
 use datafusion_expr::{
@@ -99,6 +101,11 @@ impl ScalarUDFImpl for CurrentDateFunc {
         _args: Vec<Expr>,
         info: &dyn SimplifyInfo,
     ) -> Result<ExprSimplifyResult> {
+        let enable_cache = info.execution_props().enable_cache;
+        
+        if enable_cache {
+            return Ok(ExprSimplifyResult::Original(_args));
+        }
         let now_ts = info.execution_props().query_execution_start_time;
         let days = Some(
             now_ts.num_days_from_ce()
@@ -107,6 +114,20 @@ impl ScalarUDFImpl for CurrentDateFunc {
                     .num_days_from_ce(),
         );
         Ok(ExprSimplifyResult::Simplified(Expr::Literal(
+            ScalarValue::Date32(days),
+            None,
+        )))
+    }
+
+    fn clone_for_simplify(&self, clone_context: &Arc<ExecuteCacheContext>) -> Result<SimplifyCache<Expr>> {
+        let now_ts = clone_context.query_execution_start_time;
+        let days = Some(
+            now_ts.num_days_from_ce()
+                - NaiveDate::from_ymd_opt(1970, 1, 1)
+                .unwrap()
+                .num_days_from_ce(),
+        );
+        Ok(SimplifyCache::Simplified(Expr::Literal(
             ScalarValue::Date32(days),
             None,
         )))

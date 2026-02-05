@@ -44,6 +44,8 @@ use datafusion_physical_plan::metrics::ExecutionPlanMetricsSet;
 use datafusion_physical_plan::{
     DisplayFormatType, ExecutionPlan, ExecutionPlanProperties,
 };
+use datafusion_datasource::file::FileSourceClone;
+use datafusion_physical_plan::execution_plan::ExecuteCacheContext;
 
 use crate::file_format::CsvDecoder;
 use futures::{StreamExt, TryStreamExt};
@@ -218,6 +220,15 @@ impl CsvOpener {
 impl From<CsvSource> for Arc<dyn FileSource> {
     fn from(source: CsvSource) -> Self {
         as_file_source(source)
+    }
+}
+
+impl FileSourceClone for CsvSource {
+    fn clone_file_source(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn FileSource> {
+        Arc::new(Self {
+            metrics: ExecutionPlanMetricsSet::new(),
+            ..self.clone()
+        })
     }
 }
 

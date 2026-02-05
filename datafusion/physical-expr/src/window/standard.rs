@@ -34,7 +34,9 @@ use datafusion_common::{Result, ScalarValue};
 use datafusion_expr::window_state::{WindowAggState, WindowFrameContext};
 use datafusion_expr::WindowFrame;
 use datafusion_physical_expr_common::sort_expr::PhysicalSortExpr;
-
+use datafusion_physical_expr_common::physical_expr::clone_physical_vec_expr;
+use datafusion_common::cache::execute_cache_context::{ExecuteCacheContext, PhysicalExprsClone};
+use crate::window::window_expr::WindowExprClone;
 /// A window expr that takes the form of a [`StandardWindowFunctionExpr`].
 #[derive(Debug)]
 pub struct StandardWindowExpr {
@@ -83,6 +85,21 @@ impl StandardWindowExpr {
             )?;
         }
         Ok(())
+    }
+}
+
+impl WindowExprClone for StandardWindowExpr {
+    fn clone_window_expr(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn WindowExpr> {
+        let mut order_bys = Vec::with_capacity(self.order_by.len());
+        for order_by in &self.order_by {
+            order_bys.push(order_by.clone_physical_exprs(context));
+        }
+        Arc::new(Self{
+            expr: self.expr.clone_standard_window_function_expr(context),
+            partition_by: clone_physical_vec_expr(&self.partition_by, context),
+            order_by: order_bys,
+            window_frame: self.window_frame.clone(),
+        })
     }
 }
 

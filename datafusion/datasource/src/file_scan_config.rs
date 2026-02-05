@@ -23,7 +23,7 @@ use std::{
     fmt::Result as FmtResult, marker::PhantomData, sync::Arc,
 };
 
-use crate::file_groups::FileGroup;
+use crate::{file_groups::FileGroup, source::DataSourceClone};
 #[allow(unused_imports)]
 use crate::schema_adapter::SchemaAdapterFactory;
 use crate::{
@@ -68,6 +68,8 @@ use datafusion_physical_plan::{
 use datafusion_physical_plan::coop::cooperative;
 use datafusion_physical_plan::execution_plan::SchedulingType;
 use log::{debug, warn};
+use datafusion_physical_plan::execution_plan::ExecuteCacheContext;
+use datafusion_common::cache::execute_cache_context::clone_vec_physical_exprs;
 
 /// The base configurations for a [`DataSourceExec`], the a physical plan for
 /// any given file format.
@@ -192,6 +194,16 @@ pub struct FileScanConfig {
     /// Expression adapter used to adapt filters and projections that are pushed down into the scan
     /// from the logical schema to the physical schema of the file.
     pub expr_adapter_factory: Option<Arc<dyn PhysicalExprAdapterFactory>>,
+}
+
+impl DataSourceClone for FileScanConfig {
+    fn clone_data_source(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn DataSource> {
+        Arc::new(Self {
+            file_source: self.file_source.clone_file_source(context),
+            output_ordering: clone_vec_physical_exprs(&self.output_ordering, context),
+            ..self.clone()
+        })
+    }
 }
 
 /// A builder for [`FileScanConfig`]'s.

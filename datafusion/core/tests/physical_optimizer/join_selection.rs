@@ -40,6 +40,7 @@ use datafusion_physical_optimizer::join_selection::{
 };
 use datafusion_physical_optimizer::PhysicalOptimizerRule;
 use datafusion_physical_plan::displayable;
+use datafusion_physical_plan::execution_plan::{ExecuteCacheContext, ExecutionPlanClone};
 use datafusion_physical_plan::joins::utils::ColumnIndex;
 use datafusion_physical_plan::joins::utils::JoinFilter;
 use datafusion_physical_plan::joins::{HashJoinExec, NestedLoopJoinExec, PartitionMode};
@@ -980,6 +981,12 @@ impl DisplayAs for UnboundedExec {
     }
 }
 
+impl ExecutionPlanClone for UnboundedExec {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(self.clone())
+    }
+}
+
 impl ExecutionPlan for UnboundedExec {
     fn name(&self) -> &'static str {
         Self::static_name()
@@ -1079,6 +1086,17 @@ impl DisplayAs for StatisticsExec {
         }
     }
 }
+
+impl ExecutionPlanClone for StatisticsExec {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            stats: self.stats.clone(),
+            schema: self.schema.clone(),
+            cache: self.cache.clone(),
+        })
+    }
+}
+
 
 impl ExecutionPlan for StatisticsExec {
     fn name(&self) -> &'static str {

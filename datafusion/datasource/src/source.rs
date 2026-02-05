@@ -23,7 +23,7 @@ use std::fmt::{Debug, Formatter};
 use std::sync::Arc;
 
 use datafusion_physical_plan::execution_plan::{
-    Boundedness, EmissionType, SchedulingType,
+    Boundedness, EmissionType, ExecuteCacheContext, ExecutionPlanClone, SchedulingType
 };
 use datafusion_physical_plan::metrics::SplitMetrics;
 use datafusion_physical_plan::metrics::{ExecutionPlanMetricsSet, MetricsSet};
@@ -120,7 +120,7 @@ use datafusion_physical_plan::filter_pushdown::{
 ///    │                     │
 ///    └─────────────────────┘
 /// ```
-pub trait DataSource: Send + Sync + Debug {
+pub trait DataSource: Send + Sync + Debug + DataSourceClone {
     fn open(
         &self,
         partition: usize,
@@ -180,6 +180,11 @@ pub trait DataSource: Send + Sync + Debug {
     }
 }
 
+
+pub trait DataSourceClone {
+    fn clone_data_source(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn DataSource>;
+}
+
 /// [`ExecutionPlan`] that reads one or more files
 ///
 /// `DataSourceExec` implements common functionality such as applying
@@ -209,6 +214,15 @@ impl DisplayAs for DataSourceExec {
             DisplayFormatType::TreeRender => {}
         }
         self.data_source.fmt_as(t, f)
+    }
+}
+
+impl ExecutionPlanClone for DataSourceExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            data_source: self.data_source.clone_data_source(context),
+            cache: self.cache.clone(),
+        })
     }
 }
 

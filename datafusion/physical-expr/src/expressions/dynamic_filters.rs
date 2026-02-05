@@ -25,11 +25,10 @@ use std::{
 use crate::PhysicalExpr;
 use arrow::datatypes::{DataType, Schema};
 use datafusion_common::{
-    tree_node::{Transformed, TransformedResult, TreeNode},
-    Result,
+    Result, cache::execute_cache_context::{ExecuteCacheContext, PhysicalExprsClone}, tree_node::{Transformed, TransformedResult, TreeNode}
 };
 use datafusion_expr::ColumnarValue;
-use datafusion_physical_expr_common::physical_expr::{DynEq, DynHash};
+use datafusion_physical_expr_common::physical_expr::{DynEq, DynHash, PhysicalExprClone};
 
 /// A dynamic [`PhysicalExpr`] that can be updated by anyone with a reference to it.
 #[derive(Debug)]
@@ -95,6 +94,59 @@ impl Display for DynamicFilterPhysicalExpr {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let inner = self.current().expect("Failed to get current expression");
         write!(f, "DynamicFilterPhysicalExpr [ {inner} ]")
+    }
+}
+
+impl PhysicalExprClone for DynamicFilterPhysicalExpr {
+    fn clone_physical_expr(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn PhysicalExpr> {
+
+        let mut children = Vec::with_capacity(self.children.len());
+        for child in &self.children {
+            children.push(child.clone_physical_expr(context));
+        }
+
+        let mut remapped_children = None;
+        if let Some(remapped_children_vec) = &self.remapped_children {
+            let mut remapped_children_item = Vec::with_capacity(remapped_children_vec.len());
+            for child in remapped_children_vec {
+                remapped_children_item.push(child.clone_physical_expr(context));
+            }
+            remapped_children = Some(remapped_children_item);
+        }
+
+        Arc::new(Self {
+            children: children,
+            remapped_children: remapped_children,
+            inner: self.inner.clone(),
+            data_type: self.data_type.clone(),
+            nullable: self.nullable.clone(),
+        })
+    }
+}
+
+impl PhysicalExprsClone<DynamicFilterPhysicalExpr> for DynamicFilterPhysicalExpr {
+    fn clone_physical_exprs(&self, context: &Arc<ExecuteCacheContext>) -> DynamicFilterPhysicalExpr {
+        let mut children = Vec::with_capacity(self.children.len());
+        for child in &self.children {
+            children.push(child.clone_physical_expr(context));
+        }
+
+        let remapped_children = if let Some(remapped_children) = &self.remapped_children {
+            let mut remapped_children_item = Vec::with_capacity(remapped_children.len());
+            for child in remapped_children {
+                remapped_children_item.push(child.clone_physical_expr(context));
+            }
+            Some(remapped_children_item)
+        } else {
+            None
+        };
+        Self {
+            children,
+            remapped_children,
+            data_type: self.data_type.clone(),
+            nullable: self.nullable.clone(),
+            inner: self.inner.clone(),
+        }
     }
 }
 

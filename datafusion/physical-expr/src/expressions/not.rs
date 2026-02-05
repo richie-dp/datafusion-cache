@@ -26,10 +26,12 @@ use crate::PhysicalExpr;
 
 use arrow::datatypes::{DataType, FieldRef, Schema};
 use arrow::record_batch::RecordBatch;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 use datafusion_common::{cast::as_boolean_array, internal_err, Result, ScalarValue};
 use datafusion_expr::interval_arithmetic::Interval;
 use datafusion_expr::statistics::Distribution::{self, Bernoulli};
 use datafusion_expr::ColumnarValue;
+use datafusion_physical_expr_common::physical_expr::PhysicalExprClone;
 
 /// Not expression
 #[derive(Debug, Eq)]
@@ -66,6 +68,14 @@ impl NotExpr {
 impl fmt::Display for NotExpr {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "NOT {}", self.arg)
+    }
+}
+
+impl PhysicalExprClone for NotExpr {
+    fn clone_physical_expr(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn PhysicalExpr> {
+        Arc::new(Self {
+            arg: self.arg.clone_physical_expr(context),
+        })
     }
 }
 

@@ -36,6 +36,8 @@ use crate::{
     ExecutionPlan, ExecutionPlanProperties, PlanProperties, RecordBatchStream,
     SendableRecordBatchStream, Statistics,
 };
+use crate::execution_plan::ExecutionPlanClone;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 
 use arrow::array::{RecordBatch, RecordBatchOptions};
 use arrow::compute::concat_batches;
@@ -236,6 +238,19 @@ impl DisplayAs for CrossJoinExec {
                 Ok(())
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for CrossJoinExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            left: self.left.clone_execution_plan(context),
+            right: self.right.clone_execution_plan(context),
+            schema: self.schema.clone(),
+            left_fut: Default::default(),
+            metrics: ExecutionPlanMetricsSet::new(),
+            cache: self.cache.clone(),
+        })
     }
 }
 

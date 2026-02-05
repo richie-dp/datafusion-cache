@@ -25,7 +25,9 @@ use arrow::{
 };
 use datafusion_common::Result;
 use datafusion_common::ScalarValue;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 use datafusion_expr::ColumnarValue;
+use datafusion_physical_expr_common::physical_expr::PhysicalExprClone;
 use std::hash::Hash;
 use std::{any::Any, sync::Arc};
 
@@ -64,6 +66,14 @@ impl IsNullExpr {
 impl std::fmt::Display for IsNullExpr {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(f, "{} IS NULL", self.arg)
+    }
+}
+
+impl PhysicalExprClone for IsNullExpr {
+    fn clone_physical_expr(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn PhysicalExpr> {
+        Arc::new(Self {
+            arg: self.arg.clone_physical_expr(context),
+        })
     }
 }
 

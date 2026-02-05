@@ -50,6 +50,9 @@ use datafusion_physical_expr::EquivalenceProperties;
 use futures::{Stream, StreamExt};
 use log::trace;
 
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
+use crate::execution_plan::ExecutionPlanClone;
+
 /// Unnest the given columns (either with type struct or list)
 /// For list unnesting, each rows is vertically transformed into multiple rows
 /// For struct unnesting, each columns is horizontally transformed into multiple columns,
@@ -143,6 +146,20 @@ impl DisplayAs for UnnestExec {
                 write!(f, "")
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for UnnestExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            input: self.input.clone_execution_plan(context),
+            schema: self.schema.clone(),
+            list_column_indices: self.list_column_indices.clone(),
+            struct_column_indices: self.struct_column_indices.clone(),
+            options: self.options.clone(),
+            metrics: ExecutionPlanMetricsSet::new(),
+            cache: self.cache.clone(),
+        })
     }
 }
 

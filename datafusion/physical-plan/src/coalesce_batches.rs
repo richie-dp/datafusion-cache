@@ -33,7 +33,8 @@ use arrow::record_batch::RecordBatch;
 use datafusion_common::Result;
 use datafusion_execution::TaskContext;
 use datafusion_physical_expr::PhysicalExpr;
-
+use crate::execution_plan::ExecutionPlanClone;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 use crate::coalesce::{BatchCoalescer, CoalescerState};
 use crate::execution_plan::CardinalityEffect;
 use crate::filter_pushdown::{
@@ -136,6 +137,18 @@ impl DisplayAs for CoalesceBatchesExec {
                 Ok(())
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for CoalesceBatchesExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self{
+            input: self.input.clone_execution_plan(context),
+            target_batch_size: self.target_batch_size,
+            fetch: self.fetch,
+            metrics: ExecutionPlanMetricsSet::new(),
+            cache: self.cache.clone(),
+        })
     }
 }
 

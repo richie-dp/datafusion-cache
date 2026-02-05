@@ -84,6 +84,8 @@ use arrow::record_batch::RecordBatch;
 use arrow_schema::Schema;
 use datafusion_common::{internal_err, Result, Statistics};
 use datafusion_execution::TaskContext;
+use crate::execution_plan::ExecutionPlanClone;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 
 use crate::execution_plan::SchedulingType;
 use crate::stream::RecordBatchStreamAdapter;
@@ -233,6 +235,15 @@ impl DisplayAs for CooperativeExec {
         f: &mut std::fmt::Formatter<'_>,
     ) -> std::fmt::Result {
         write!(f, "CooperativeExec")
+    }
+}
+
+impl ExecutionPlanClone for CooperativeExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self{
+            input: self.input.clone_execution_plan(context),
+            properties: self.properties.clone(),
+        })
     }
 }
 

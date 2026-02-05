@@ -42,12 +42,15 @@ use datafusion_functions_window_common::partition::PartitionEvaluatorArgs;
 use datafusion_physical_expr::aggregate::{AggregateExprBuilder, AggregateFunctionExpr};
 use datafusion_physical_expr::expressions::Column;
 use datafusion_physical_expr::window::{
-    SlidingAggregateWindowExpr, StandardWindowFunctionExpr,
+    SlidingAggregateWindowExpr, StandardWindowFunctionExpr, StandardWindowFunctionExprClone
 };
 use datafusion_physical_expr::{ConstExpr, EquivalenceProperties};
 use datafusion_physical_expr_common::sort_expr::{
     LexOrdering, LexRequirement, OrderingRequirements, PhysicalSortRequirement,
 };
+
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
+use datafusion_physical_expr_common::physical_expr::clone_physical_vec_expr;
 
 use itertools::Itertools;
 
@@ -214,6 +217,19 @@ pub struct WindowUDFExpr {
 impl WindowUDFExpr {
     pub fn fun(&self) -> &Arc<WindowUDF> {
         &self.fun
+    }
+}
+
+impl StandardWindowFunctionExprClone for WindowUDFExpr {
+    fn clone_standard_window_function_expr(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn StandardWindowFunctionExpr> {
+        Arc::new(Self{
+            fun: self.fun.clone(),
+            args: clone_physical_vec_expr(&self.args, context),
+            name: self.name.clone(),
+            input_fields: self.input_fields.clone(),
+            is_reversed: self.is_reversed,
+            ignore_nulls: self.ignore_nulls,
+        })
     }
 }
 

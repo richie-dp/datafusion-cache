@@ -47,6 +47,9 @@ use crate::{
     ExecutionPlanProperties, PlanProperties, RecordBatchStream,
     SendableRecordBatchStream,
 };
+use crate::execution_plan::ExecutionPlanClone;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
+use datafusion_common::cache::execute_cache_context::clone_option_physical_exprs;
 
 use arrow::array::{BooleanBufferBuilder, PrimitiveArray, UInt32Array, UInt64Array};
 use arrow::compute::concat_batches;
@@ -436,6 +439,23 @@ impl DisplayAs for NestedLoopJoinExec {
                 }
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for NestedLoopJoinExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            left: self.left.clone_execution_plan(context),
+            right: self.right.clone_execution_plan(context),
+            filter: clone_option_physical_exprs(&self.filter, context),
+            join_type: self.join_type,
+            join_schema: self.join_schema.clone(),
+            projection: self.projection.clone(),
+            inner_table: Default::default(),
+            column_indices: self.column_indices.clone(),
+            metrics: ExecutionPlanMetricsSet::new(),
+            cache: self.cache.clone(),
+        })
     }
 }
 

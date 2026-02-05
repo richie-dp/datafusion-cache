@@ -21,6 +21,7 @@ use arrow::array::ArrayRef;
 use arrow::datatypes::{FieldRef, SchemaRef};
 use arrow::record_batch::RecordBatch;
 use datafusion_common::Result;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 use datafusion_expr::PartitionEvaluator;
 
 use std::any::Any;
@@ -35,7 +36,7 @@ use std::sync::Arc;
 /// but others such as `first_value`, `last_value`, and
 /// `nth_value` need the value.
 #[allow(rustdoc::private_intra_doc_links)]
-pub trait StandardWindowFunctionExpr: Send + Sync + std::fmt::Debug {
+pub trait StandardWindowFunctionExpr: Send + Sync + std::fmt::Debug + StandardWindowFunctionExprClone {
     /// Returns the aggregate expression as [`Any`] so that it can be
     /// downcast to a specific implementation.
     fn as_any(&self) -> &dyn Any;
@@ -91,3 +92,12 @@ pub trait StandardWindowFunctionExpr: Send + Sync + std::fmt::Debug {
         None
     }
 }
+
+pub trait StandardWindowFunctionExprClone{
+
+    /// 当我们缓存物理计划的时候,每次执行前都需要使用此函数clone一份需要被执行的物理计划,
+    /// 因为一部分物理计划在执行后，会发生变更、以及部分数据会产生缓存，每次执行前
+    /// ，都需要对这部分数据缓存一份
+    fn clone_standard_window_function_expr(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn StandardWindowFunctionExpr>;
+}
+

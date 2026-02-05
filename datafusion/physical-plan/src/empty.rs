@@ -32,7 +32,8 @@ use arrow::record_batch::RecordBatch;
 use datafusion_common::{internal_err, Result};
 use datafusion_execution::TaskContext;
 use datafusion_physical_expr::EquivalenceProperties;
-
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
+use crate::execution_plan::ExecutionPlanClone;
 use crate::execution_plan::SchedulingType;
 use log::trace;
 
@@ -101,6 +102,16 @@ impl DisplayAs for EmptyExec {
                 write!(f, "")
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for EmptyExec {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            schema: self.schema.clone(),
+            partitions: self.partitions,
+            cache: self.cache.clone(),
+        })
     }
 }
 

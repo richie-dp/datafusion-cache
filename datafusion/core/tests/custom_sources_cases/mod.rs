@@ -40,7 +40,7 @@ use datafusion_common::cast::as_primitive_array;
 use datafusion_common::project_schema;
 use datafusion_common::stats::Precision;
 use datafusion_physical_expr::EquivalenceProperties;
-use datafusion_physical_plan::execution_plan::{Boundedness, EmissionType};
+use datafusion_physical_plan::execution_plan::{Boundedness, EmissionType, ExecuteCacheContext, ExecutionPlanClone};
 use datafusion_physical_plan::placeholder_row::PlaceholderRowExec;
 use datafusion_physical_plan::PlanProperties;
 
@@ -144,6 +144,12 @@ impl DisplayAs for CustomExecutionPlan {
                 write!(f, "")
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for CustomExecutionPlan {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(self.clone())
     }
 }
 

@@ -26,6 +26,7 @@ use datafusion::{
 use datafusion_catalog::{Session, TableProvider};
 use datafusion_expr::{dml::InsertOp, Expr, TableType};
 use datafusion_physical_expr::{EquivalenceProperties, Partitioning};
+use datafusion_physical_plan::execution_plan::{ExecuteCacheContext, ExecutionPlanClone};
 use datafusion_physical_plan::execution_plan::SchedulingType;
 use datafusion_physical_plan::{
     execution_plan::{Boundedness, EmissionType},
@@ -146,6 +147,15 @@ impl DisplayAs for TestInsertExec {
         f: &mut std::fmt::Formatter,
     ) -> std::fmt::Result {
         write!(f, "TestInsertExec")
+    }
+}
+
+impl ExecutionPlanClone for TestInsertExec {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            op: self.op.clone(),
+            plan_properties: self.plan_properties.clone(),
+        })
     }
 }
 

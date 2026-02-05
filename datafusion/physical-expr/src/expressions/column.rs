@@ -30,6 +30,8 @@ use arrow::{
 use datafusion_common::tree_node::{Transformed, TreeNode};
 use datafusion_common::{internal_err, plan_err, Result};
 use datafusion_expr::ColumnarValue;
+use datafusion_physical_expr_common::physical_expr::PhysicalExprClone;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 
 /// Represents the column at a given index in a RecordBatch
 ///
@@ -101,6 +103,15 @@ impl Column {
 impl std::fmt::Display for Column {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(f, "{}@{}", self.name, self.index)
+    }
+}
+
+impl PhysicalExprClone for Column {
+    fn clone_physical_expr(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn PhysicalExpr> {
+        Arc::new(Self {
+            name: self.name.clone(),
+            index: self.index,
+        })
     }
 }
 

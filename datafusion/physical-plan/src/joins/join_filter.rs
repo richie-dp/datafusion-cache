@@ -20,6 +20,7 @@ use arrow::datatypes::SchemaRef;
 use datafusion_common::JoinSide;
 use datafusion_physical_expr_common::physical_expr::PhysicalExpr;
 use std::sync::Arc;
+use datafusion_common::cache::execute_cache_context::{ExecuteCacheContext, PhysicalExprsClone};
 
 /// Filter applied before join output. Fields are crate-public to allow
 /// downstream implementations to experiment with custom joins.
@@ -31,6 +32,16 @@ pub struct JoinFilter {
     pub(crate) column_indices: Vec<ColumnIndex>,
     /// Physical schema of intermediate batch
     pub(crate) schema: SchemaRef,
+}
+
+impl PhysicalExprsClone<JoinFilter> for JoinFilter {
+    fn clone_physical_exprs(&self, context: &Arc<ExecuteCacheContext>) -> JoinFilter {
+        Self {
+            expression: self.expression.clone_physical_expr(context),
+            column_indices: self.column_indices.clone(),
+            schema: self.schema.clone(),
+        }
+    }
 }
 
 impl JoinFilter {

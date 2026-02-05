@@ -31,7 +31,8 @@ use datafusion_datasource::file_stream::FileOpener;
 use datafusion_datasource::schema_adapter::SchemaAdapterFactory;
 use datafusion_physical_expr_common::sort_expr::LexOrdering;
 use datafusion_physical_plan::metrics::ExecutionPlanMetricsSet;
-
+use datafusion_datasource::file::FileSourceClone;
+use datafusion_physical_plan::execution_plan::ExecuteCacheContext;
 use object_store::ObjectStore;
 
 /// AvroSource holds the extra configuration that is necessary for opening avro files
@@ -58,6 +59,15 @@ impl AvroSource {
             self.batch_size.expect("Batch size must set before open"),
             self.projection.clone(),
         )
+    }
+}
+
+impl FileSourceClone for AvroSource {
+    fn clone_file_source(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn FileSource> {
+        Arc::new(Self {
+            metrics: ExecutionPlanMetricsSet::new(),
+            ..self.clone()
+        })
     }
 }
 

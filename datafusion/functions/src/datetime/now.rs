@@ -18,7 +18,9 @@
 use arrow::datatypes::DataType::Timestamp;
 use arrow::datatypes::TimeUnit::Nanosecond;
 use arrow::datatypes::{DataType, Field, FieldRef};
+use datafusion_common::cache::execute_cache_context::{ExecuteCacheContext, SimplifyCache};
 use std::any::Any;
+use std::sync::Arc;
 
 use datafusion_common::{internal_err, Result, ScalarValue};
 use datafusion_expr::simplify::{ExprSimplifyResult, SimplifyInfo};
@@ -102,6 +104,11 @@ impl ScalarUDFImpl for NowFunc {
         _args: Vec<Expr>,
         info: &dyn SimplifyInfo,
     ) -> Result<ExprSimplifyResult> {
+        let enable_cache = info.execution_props().enable_cache;
+        
+        if enable_cache {
+            return Ok(ExprSimplifyResult::Original(_args));
+        }
         let now_ts = info
             .execution_props()
             .query_execution_start_time
@@ -109,6 +116,15 @@ impl ScalarUDFImpl for NowFunc {
         Ok(ExprSimplifyResult::Simplified(Expr::Literal(
             ScalarValue::TimestampNanosecond(now_ts, Some("+00:00".into())),
             None,
+        )))
+    }
+
+    fn clone_for_simplify(&self, clone_context: &Arc<ExecuteCacheContext>) -> Result<SimplifyCache<Expr>> {
+        let now_ts = clone_context.query_execution_start_time.timestamp_millis();
+        // ScalarValue::TimestampNanosecond(now_ts, Some("+08:00".into())),
+        Ok(SimplifyCache::Simplified(Expr::Literal(
+            ScalarValue::TimestampNanosecond(Some(now_ts), Some("+00:00".into())),
+            None
         )))
     }
 

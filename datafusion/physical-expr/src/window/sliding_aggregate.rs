@@ -33,6 +33,9 @@ use arrow::datatypes::FieldRef;
 use arrow::record_batch::RecordBatch;
 use datafusion_common::{Result, ScalarValue};
 use datafusion_expr::{Accumulator, WindowFrame};
+use datafusion_common::cache::execute_cache_context::{ExecuteCacheContext, PhysicalExprsClone};
+use crate::window::window_expr::WindowExprClone;
+use datafusion_physical_expr_common::physical_expr::clone_physical_vec_expr;
 
 /// A window expr that takes the form of an aggregate function that
 /// can be incrementally computed over sliding windows.
@@ -65,6 +68,21 @@ impl SlidingAggregateWindowExpr {
     /// Get the [AggregateFunctionExpr] of this object.
     pub fn get_aggregate_expr(&self) -> &AggregateFunctionExpr {
         &self.aggregate
+    }
+}
+
+impl WindowExprClone for SlidingAggregateWindowExpr {
+    fn clone_window_expr(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn WindowExpr> {
+        let mut order_bys = Vec::with_capacity(self.order_by.len());
+        for order_by in &self.order_by {
+            order_bys.push(order_by.clone_physical_exprs(context));
+        }
+        Arc::new(Self{
+            aggregate: Arc::new(self.aggregate.clone_physical_exprs(context)),
+            partition_by: clone_physical_vec_expr(&self.partition_by, context),
+            order_by: order_bys,
+            window_frame: self.window_frame.clone(),
+        })
     }
 }
 

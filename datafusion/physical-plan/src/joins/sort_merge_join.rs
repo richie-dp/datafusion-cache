@@ -74,7 +74,8 @@ use datafusion_execution::TaskContext;
 use datafusion_physical_expr::equivalence::join_equivalence_properties;
 use datafusion_physical_expr_common::physical_expr::{fmt_sql, PhysicalExprRef};
 use datafusion_physical_expr_common::sort_expr::{LexOrdering, OrderingRequirements};
-
+use datafusion_common::cache::execute_cache_context::{ExecuteCacheContext, PhysicalExprsClone, clone_option_physical_exprs};
+use crate::execution_plan::ExecutionPlanClone;
 use futures::{Stream, StreamExt};
 
 /// Join execution plan that executes equi-join predicates on multiple partitions using Sort-Merge
@@ -397,6 +398,30 @@ impl DisplayAs for SortMergeJoinExec {
                 writeln!(f, "on={on}")
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for SortMergeJoinExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        let mut on = Vec::with_capacity(self.on.len());
+        for (left,right) in &self.on {
+            on.push((left.clone_physical_expr(context), right.clone_physical_expr(context)));
+        }
+
+        Arc::new(Self {
+            left: self.left.clone_execution_plan(context),
+            right: self.right.clone_execution_plan(context),
+            on,
+            filter: clone_option_physical_exprs(&self.filter, context),
+            join_type: self.join_type,
+            schema: self.schema.clone(),
+            metrics: ExecutionPlanMetricsSet::new(),
+            left_sort_exprs: self.left_sort_exprs.clone_physical_exprs(context),
+            right_sort_exprs: self.right_sort_exprs.clone_physical_exprs(context),
+            sort_options: self.sort_options.clone(),
+            null_equality: self.null_equality.clone(),
+            cache: self.cache.clone(),
+        })
     }
 }
 

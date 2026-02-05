@@ -28,12 +28,14 @@ use arrow::{
     datatypes::{DataType, Schema},
     record_batch::RecordBatch,
 };
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 use datafusion_common::{Result, ScalarValue};
 use datafusion_expr::expr::FieldMetadata;
 use datafusion_expr::Expr;
 use datafusion_expr_common::columnar_value::ColumnarValue;
 use datafusion_expr_common::interval_arithmetic::Interval;
 use datafusion_expr_common::sort_properties::{ExprProperties, SortProperties};
+use datafusion_physical_expr_common::physical_expr::PhysicalExprClone;
 
 /// Represents a literal value
 #[derive(Debug, PartialEq, Eq)]
@@ -87,6 +89,15 @@ impl Literal {
 impl std::fmt::Display for Literal {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(f, "{}", self.value)
+    }
+}
+
+impl PhysicalExprClone for Literal {
+    fn clone_physical_expr(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn PhysicalExpr> {
+        Arc::new(Self {
+            value: self.value.clone(),
+            field: self.field.clone(),
+        })
     }
 }
 

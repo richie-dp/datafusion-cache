@@ -92,6 +92,7 @@ use datafusion::{
 };
 use datafusion_common::config::ConfigOptions;
 use datafusion_common::tree_node::{Transformed, TransformedResult, TreeNode};
+use datafusion_physical_plan::execution_plan::{ExecuteCacheContext, ExecutionPlanClone};
 use datafusion_common::ScalarValue;
 use datafusion_expr::{FetchType, InvariantLevel, Projection, SortExpr};
 use datafusion_optimizer::optimizer::ApplyOrder;
@@ -695,6 +696,16 @@ impl DisplayAs for TopKExec {
                 write!(f, "")
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for TopKExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            input: self.input.clone_execution_plan(context),
+            k: self.k,
+            cache: self.cache.clone(),
+        })
     }
 }
 

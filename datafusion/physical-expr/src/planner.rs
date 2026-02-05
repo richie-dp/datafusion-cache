@@ -375,9 +375,12 @@ pub fn create_physical_expr(
                 expressions::in_list(value_expr, list_exprs, negated, input_schema)
             }
         },
-        Expr::Placeholder(Placeholder { id, .. }) => {
-            exec_err!("Placeholder '{id}' was not provided a value for execution.")
+        Expr::Placeholder(Placeholder{ id, data_type }) => {
+            Ok(Arc::new(expressions::Placeholder::new(id.clone(), data_type.clone())))
         }
+        // Expr::Placeholder(Placeholder { id, .. }) => {
+        //     exec_err!("Placeholder '{id}' was not provided a value for execution.")
+        // }
         other => {
             not_impl_err!("Physical plan does not support logical expression {other:?}")
         }

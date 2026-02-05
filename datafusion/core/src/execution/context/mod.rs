@@ -59,7 +59,7 @@ pub use crate::execution::session_state::SessionState;
 use arrow::datatypes::{Schema, SchemaRef};
 use arrow::record_batch::RecordBatch;
 use datafusion_catalog::memory::MemorySchemaProvider;
-use datafusion_catalog::MemoryCatalogProvider;
+use datafusion_catalog::{MemCacheTable, MemoryCatalogProvider};
 use datafusion_catalog::{
     DynamicFileCatalog, TableFunction, TableFunctionImpl, UrlTableFactory,
 };
@@ -511,6 +511,21 @@ impl SessionContext {
         batch: RecordBatch,
     ) -> Result<Option<Arc<dyn TableProvider>>> {
         let table = MemTable::try_new(batch.schema(), vec![vec![batch]])?;
+        self.register_table(
+            TableReference::Bare {
+                table: table_name.into(),
+            },
+            Arc::new(table),
+        )
+    }
+
+    /// Registers the [`RecordBatch`] as the specified table name for physical planner cache
+    pub fn register_cache_batch(
+        &self,
+        table_name: &str,
+        batch: RecordBatch,
+    ) -> Result<Option<Arc<dyn TableProvider>>> {
+        let table = MemCacheTable::try_new(batch.schema(), vec![vec![batch]])?;
         self.register_table(
             TableReference::Bare {
                 table: table_name.into(),

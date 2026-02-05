@@ -18,9 +18,11 @@
 use crate::PhysicalExpr;
 use arrow::datatypes::{DataType, Schema};
 use arrow::record_batch::RecordBatch;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 use datafusion_common::{internal_err, Result};
 use datafusion_expr::ColumnarValue;
 use datafusion_physical_expr_common::datum::apply_cmp;
+use datafusion_physical_expr_common::physical_expr::PhysicalExprClone;
 use std::hash::Hash;
 use std::{any::Any, sync::Arc};
 
@@ -101,6 +103,17 @@ impl LikeExpr {
 impl std::fmt::Display for LikeExpr {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         write!(f, "{} {} {}", self.expr, self.op_name(), self.pattern)
+    }
+}
+
+impl PhysicalExprClone for LikeExpr {
+    fn clone_physical_expr(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn PhysicalExpr> {
+        Arc::new(Self {
+            negated: self.negated,
+            case_insensitive: self.case_insensitive,
+            expr: self.expr.clone_physical_expr(context),
+            pattern: self.pattern.clone_physical_expr(context),
+        })
     }
 }
 

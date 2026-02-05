@@ -19,8 +19,10 @@ use arrow::array::*;
 use arrow::compute;
 use arrow::datatypes::*;
 use arrow::record_batch::RecordBatch;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 use datafusion_common::{DataFusionError, Result, ScalarValue};
 use datafusion_expr::ColumnarValue;
+use datafusion_physical_expr_common::physical_expr::PhysicalExprClone;
 use crate::PhysicalExpr;
 
 /// Computes logical OR with short circuiting
@@ -45,6 +47,15 @@ impl SCAndExpr {
 impl Display for SCAndExpr {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "({} &&(SC) {})", self.left, self.right)
+    }
+}
+
+impl PhysicalExprClone for SCAndExpr {
+    fn clone_physical_expr(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn PhysicalExpr> {
+        Arc::new(Self {
+            left: self.left.clone_physical_expr(context),
+            right: self.right.clone_physical_expr(context),
+        })
     }
 }
 
@@ -109,6 +120,15 @@ impl SCOrExpr {
 impl Display for SCOrExpr {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "({} ||(SC) {})", self.left, self.right)
+    }
+}
+
+impl PhysicalExprClone for SCOrExpr {
+    fn clone_physical_expr(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn PhysicalExpr> {
+        Arc::new(Self {
+            left: self.left.clone_physical_expr(context),
+            right: self.right.clone_physical_expr(context),
+        })
     }
 }
 

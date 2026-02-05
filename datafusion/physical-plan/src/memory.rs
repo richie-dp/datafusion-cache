@@ -19,11 +19,11 @@
 
 use std::any::Any;
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock as RwLockSync};
 use std::task::{Context, Poll};
 
 use crate::coop::cooperative;
-use crate::execution_plan::{Boundedness, EmissionType, SchedulingType};
+use crate::execution_plan::{Boundedness, EmissionType, SchedulingType, ExecutionPlanClone};
 use crate::metrics::{BaselineMetrics, ExecutionPlanMetricsSet, MetricsSet};
 use crate::{
     DisplayAs, DisplayFormatType, ExecutionPlan, Partitioning, PlanProperties,
@@ -31,6 +31,7 @@ use crate::{
 };
 
 use arrow::array::RecordBatch;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 use arrow::datatypes::SchemaRef;
 use datafusion_common::{internal_err, Result};
 use datafusion_execution::memory_pool::MemoryReservation;
@@ -127,6 +128,105 @@ impl Stream for MemoryStream {
 }
 
 impl RecordBatchStream for MemoryStream {
+    /// Get the schema
+    fn schema(&self) -> SchemaRef {
+        Arc::clone(&self.schema)
+    }
+}
+
+/// Iterator over batches
+pub struct MemoryCacheStream {
+    /// Vector of record batches
+    data: Arc<RwLockSync<Vec<RecordBatch>>>,
+    /// Optional memory reservation bound to the data, freed on drop
+    reservation: Option<MemoryReservation>,
+    /// Schema representing the data
+    schema: SchemaRef,
+    /// Optional projection for which columns to load
+    projection: Option<Vec<usize>>,
+    /// Index into the data
+    index: usize,
+    /// The remaining number of rows to return. If None, all rows are returned
+    fetch: Option<usize>,
+    len: usize,
+}
+
+impl MemoryCacheStream {
+    /// Create an iterator for a vector of record batches
+    pub fn try_new(
+        data: Arc<RwLockSync<Vec<RecordBatch>>>,
+        schema: SchemaRef,
+        projection: Option<Vec<usize>>,
+    ) -> Result<Self> {
+        let len = data.read().unwrap().len();
+        Ok(Self {
+            data,
+            reservation: None,
+            schema,
+            projection,
+            index: 0,
+            fetch: None,
+            len,
+        })
+    }
+
+    /// Set the memory reservation for the data
+    pub fn with_reservation(mut self, reservation: MemoryReservation) -> Self {
+        self.reservation = Some(reservation);
+        self
+    }
+
+    /// Set the number of rows to produce
+    pub fn with_fetch(mut self, fetch: Option<usize>) -> Self {
+        self.fetch = fetch;
+        self
+    }
+}
+
+impl Stream for MemoryCacheStream {
+    type Item = Result<RecordBatch>;
+
+    fn poll_next(
+        mut self: std::pin::Pin<&mut Self>,
+        _: &mut Context<'_>,
+    ) -> Poll<Option<Self::Item>> {
+        if self.index >= self.len {
+            return Poll::Ready(None);
+        }
+        self.index += 1;
+
+        let batch = {
+            let guard = self.data.read().unwrap();
+            let batch = &guard[self.index - 1];
+            match self.projection.as_ref() {
+                Some(columns) => batch.project(columns)?,
+                None => batch.clone(),
+            }
+        };
+
+        // keep fetch
+        if let Some(fetch) = self.fetch {
+            if fetch == 0 {
+                return Poll::Ready(None);
+            }
+            let out = if batch.num_rows() > fetch {
+                batch.slice(0, fetch)
+            } else {
+                batch
+            };
+            self.fetch = Some(fetch.saturating_sub(out.num_rows()));
+            return Poll::Ready(Some(Ok(out)));
+        }
+
+        Poll::Ready(Some(Ok(batch)))
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        (self.len, Some(self.len))
+    }
+}
+
+impl RecordBatchStream for MemoryCacheStream {
     /// Get the schema
     fn schema(&self) -> SchemaRef {
         Arc::clone(&self.schema)
@@ -259,6 +359,17 @@ impl DisplayAs for LazyMemoryExec {
                 Ok(())
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for LazyMemoryExec {
+    fn clone_execution_plan(&self, _context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            schema: self.schema.clone(),
+            cache: self.cache.clone(),
+            metrics: ExecutionPlanMetricsSet::new(),
+            batch_generators: self.batch_generators.clone(),
+        })
     }
 }
 

@@ -41,6 +41,8 @@ use datafusion_physical_plan::{
     DisplayAs, DisplayFormatType, ExecutionPlan, ExecutionPlanProperties, PlanProperties,
     SendableRecordBatchStream,
 };
+use datafusion_common::cache::execute_cache_context::{ExecuteCacheContext, PhysicalExprsClone, clone_option_physical_exprs};
+use datafusion_physical_plan::execution_plan::ExecutionPlanClone;
 
 /// This rule either adds or removes [`OutputRequirements`]s to/from the physical
 /// plan according to its `mode` attribute, which is set by the constructors
@@ -170,6 +172,40 @@ impl DisplayAs for OutputRequirementExec {
                 write!(f, "")
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for OutputRequirementExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+
+        let order_requirement = if let Some(order_requirement) = &self.order_requirement {
+            let res = match order_requirement {
+                OrderingRequirements::Hard(reqs) => {
+                    let mut res = Vec::with_capacity(reqs.len());
+                    for requirement in reqs {
+                        res.push(requirement.clone_physical_exprs(context));
+                    }
+                    OrderingRequirements::Hard(res)
+                }
+                OrderingRequirements::Soft(reqs) => {
+                    let mut res = Vec::with_capacity(reqs.len());
+                    for requirement in reqs {
+                        res.push(requirement.clone_physical_exprs(context));
+                    }
+                    OrderingRequirements::Soft(res)
+                }
+            };
+            Some(res)
+        } else {
+            None
+        };
+
+        Arc::new(Self {
+            input: self.input.clone_execution_plan(context),
+            order_requirement,
+            dist_requirement: self.dist_requirement.clone_physical_exprs(context),
+            cache: self.cache.clone(),
+        })
     }
 }
 

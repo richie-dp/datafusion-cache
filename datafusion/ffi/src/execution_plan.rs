@@ -28,6 +28,7 @@ use datafusion::{
 };
 use datafusion::{error::Result, physical_plan::DisplayFormatType};
 use tokio::runtime::Handle;
+use datafusion::physical_plan::execution_plan::{ExecuteCacheContext, ExecutionPlanClone, clone_execution_vec};
 
 use crate::{
     df_result, plan_properties::FFI_PlanProperties,
@@ -244,6 +245,17 @@ impl TryFrom<&FFI_ExecutionPlan> for ForeignExecutionPlan {
     }
 }
 
+impl ExecutionPlanClone for ForeignExecutionPlan {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            name: self.name.clone(),
+            plan: self.plan.clone(),
+            properties: self.properties.clone(),
+            children: clone_execution_vec(&self.children, context),
+        })
+    }
+}
+
 impl ExecutionPlan for ForeignExecutionPlan {
     fn name(&self) -> &str {
         &self.name
@@ -328,6 +340,15 @@ mod tests {
             _f: &mut std::fmt::Formatter,
         ) -> std::fmt::Result {
             unimplemented!()
+        }
+    }
+
+    impl ExecutionPlanClone for EmptyExec {
+        fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+            Arc::new(Self {
+                props: self.props.clone(),
+                children: clone_execution_vec(&self.children, context),
+            })
         }
     }
 

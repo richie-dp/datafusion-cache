@@ -15,6 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
+use crate::execution_plan::ExecutionPlanClone;
 use crate::metrics::{ExecutionPlanMetricsSet, MetricsSet};
 use crate::stream::RecordBatchStreamAdapter;
 use crate::{
@@ -29,7 +30,8 @@ use datafusion_physical_expr::async_scalar_function::AsyncFuncExpr;
 use datafusion_physical_expr::equivalence::ProjectionMapping;
 use datafusion_physical_expr::expressions::Column;
 use datafusion_physical_expr::ScalarFunctionExpr;
-use datafusion_physical_expr_common::physical_expr::PhysicalExpr;
+use datafusion_common::cache::execute_cache_context::{ExecuteCacheContext, clone_vec_arc_physical_exprs};
+use datafusion_physical_expr_common::physical_expr::{PhysicalExpr};
 use futures::stream::StreamExt;
 use log::trace;
 use std::any::Any;
@@ -124,6 +126,17 @@ impl DisplayAs for AsyncFuncExec {
                 Ok(())
             }
         }
+    }
+}
+
+impl ExecutionPlanClone for AsyncFuncExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self {
+            async_exprs: clone_vec_arc_physical_exprs(&self.async_exprs, context),
+            input: self.input.clone_execution_plan(context),
+            cache: self.cache.clone(),
+            metrics: self.metrics.clone(),
+        })
     }
 }
 

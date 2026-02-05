@@ -30,7 +30,8 @@ use super::{
 use crate::execution_plan::{CardinalityEffect, EvaluationType, SchedulingType};
 use crate::projection::{make_with_child, ProjectionExec};
 use crate::{DisplayFormatType, ExecutionPlan, Partitioning};
-
+use crate::execution_plan::ExecutionPlanClone;
+use datafusion_common::cache::execute_cache_context::ExecuteCacheContext;
 use datafusion_common::{internal_err, Result};
 use datafusion_execution::TaskContext;
 
@@ -117,6 +118,17 @@ impl DisplayAs for CoalescePartitionsExec {
                 None => write!(f, ""),
             },
         }
+    }
+}
+
+impl ExecutionPlanClone for CoalescePartitionsExec {
+    fn clone_execution_plan(&self, context: &Arc<ExecuteCacheContext>) -> Arc<dyn ExecutionPlan> {
+        Arc::new(Self{
+            input: self.input.clone_execution_plan(context),
+            metrics: ExecutionPlanMetricsSet::new(),
+            fetch: self.fetch,
+            cache: self.cache.clone(),
+        })
     }
 }
 
